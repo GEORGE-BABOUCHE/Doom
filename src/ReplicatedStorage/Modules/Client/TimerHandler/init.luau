@@ -6,9 +6,9 @@ local Replica = require(ReplicatedStorage.Packages.Replica).Client
 
 local player = Players.LocalPlayer
 local GamePlay = player.PlayerGui:WaitForChild("GamePlayGui")
-local Timer = GamePlay.Timer
+local Timer = GamePlay:WaitForChild("Timer") -- children can arrive after the gui itself
 
-local M10UI,M1UI,S10UI,S1UI = Timer.M10,Timer.M1,Timer.S10,Timer.S1
+local M10UI, M1UI, S10UI, S1UI = Timer:WaitForChild("M10"), Timer:WaitForChild("M1"), Timer:WaitForChild("S10"), Timer:WaitForChild("S1")
 local initialY = M10UI.Position.Y.Scale
 
 local tweenInfo = TweenInfo.new(0.2,Enum.EasingStyle.Sine)
@@ -54,7 +54,7 @@ local function replicaChanged(replica, new)
         thread = nil
     end
 
-    if replica.Data.state == "starting" then
+    if replica.Data.state == "Lobby" then
         Timer.Visible = false
         setTimer(0, 0)
         return

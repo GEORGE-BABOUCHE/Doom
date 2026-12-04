@@ -11,13 +11,32 @@
             "id": "404b0994d303c200",
             "type": "leaf",
             "state": {
-              "type": "empty",
-              "state": {},
+              "type": "markdown",
+              "state": {
+                "file": "Plans/02-STEP-combat.md",
+                "mode": "source",
+                "source": false
+              },
               "icon": "lucide-file",
-              "title": "New tab"
+              "title": "02-STEP-combat"
+            }
+          },
+          {
+            "id": "a35579b3019725fb",
+            "type": "leaf",
+            "state": {
+              "type": "markdown",
+              "state": {
+                "file": "Plans/02-STEP-combat.md",
+                "mode": "source",
+                "source": false
+              },
+              "icon": "lucide-file",
+              "title": "02-STEP-combat"
             }
           }
-        ]
+        ],
+        "currentTab": 1
       }
     ],
     "direction": "vertical"
@@ -95,6 +114,7 @@
             "state": {
               "type": "backlink",
               "state": {
+                "file": "Plans/02-STEP-combat.md",
                 "collapseAll": false,
                 "extraContext": false,
                 "sortOrder": "alphabetical",
@@ -113,6 +133,7 @@
             "state": {
               "type": "outgoing-link",
               "state": {
+                "file": "Plans/02-STEP-combat.md",
                 "linksCollapsed": false,
                 "unlinkedCollapsed": true
               },
@@ -155,6 +176,7 @@
             "state": {
               "type": "outline",
               "state": {
+                "file": "Plans/02-STEP-combat.md",
                 "followCursor": false,
                 "showSearch": false,
                 "searchQuery": ""
@@ -181,8 +203,43 @@
       "bases:Create new base": false
     }
   },
-  "active": "404b0994d303c200",
+  "active": "a35579b3019725fb",
   "lastOpenFiles": [
-    "Welcome.md"
+    "GDD-Notes/sedA7gZal",
+    "sedTjhrLX",
+    "sedHnXatH",
+    "Notes/Inputs.md",
+    "GDD-Notes/sedYYwtsn",
+    "GDD-Notes/Decisions.md",
+    "Plans/03-STEP-voxel-destruction.md",
+    "Plans/05-STEP-round-flow.md",
+    "GDD-Notes/Heroes.md",
+    "GDD-Notes/Destruction-Map.md",
+    "GDD-Notes/Delta-vs-build.md",
+    "GDD/Complete GDD.md",
+    "00-Index.md",
+    "GDD-Notes/Open-Decisions.md",
+    "GDD-Notes/Tech-Rules.md",
+    "GDD-Notes/FTUE.md",
+    "GDD-Notes/Economy-LiveOps.md",
+    "GDD-Notes/Match-Roles.md",
+    "GDD-Notes/Doombots.md",
+    "GDD-Notes/Doom.md",
+    "GDD-Notes/Soldier-Medical.md",
+    "GDD-Notes/00-Index.md",
+    "GDD-Notes",
+    "GDD/DOOMSDAY-PROTOCOL-GDD.md",
+    "Plans/02-STEP-combat.md",
+    "Plans/01-STEP-architecture.md",
+    "Plans/00-MASTER-PLAN.md",
+    "Plans/MVP.md",
+    "sedw3R6O0",
+    "Plans/07-STEP-polish.md",
+    "HOW-IT-WORKS.md",
+    "sed9YwQCw",
+    "Notes/sedQXTc98",
+    "Log",
+    "Notes",
+    "Plans/sedmBokty"
   ]
 }

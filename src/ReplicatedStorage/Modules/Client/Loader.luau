@@ -1,15 +1,16 @@
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Replica = require(ReplicatedStorage.Packages.Replica).Client
-local CharacterController = require(script.Parent.CharacterController)
-local TimerHandler = require(script.Parent.TimerHandler)
-local player = Players.LocalPlayer
 
+require(script.Parent.CombatController).Start()
+require(script.Parent.DoomController).Start()
+require(script.Parent.CombatFx).Start()
+require(script.Parent.Feel).Start()
+require(script.Parent.TouchControls).Start()
+require(script.Parent.VoxelRenderer).Start()
+require(script.Parent.RoundController).Start()
+require(script.Parent.Hud).Start()
+require(script.Parent.AdminPanel).Start()
 Replica:RequestData()
-
-
---//Waits for character 
-if not player.Character then player.CharacterAdded:Wait() end
-warn("Loader: Character Appearance has loaded")
-CharacterController.init(player) --//Character Controller
+-- Last: waits for GamePlayGui, which only exists after the server first spawns this player.
+require(script.Parent.TimerHandler)
 return true
