@@ -43,6 +43,17 @@ local function cd(m: Instance?, name: string): string
 	return if left > 0 then string.format("%.0fs", left) else "READY"
 end
 
+-- Passive meters a hero may carry (character attributes): Hulk Rage, Thor static charge, Iron Man fuel, Mjolnir state.
+local function heroExtra(ch: Instance?): string
+	if not ch then return "" end
+	local s = ""
+	if typeof(ch:GetAttribute("Rage")) == "number" then s ..= ` · RAGE {math.floor(attr(ch, "Rage", 0))}` end
+	if typeof(ch:GetAttribute("Charge")) == "number" then s ..= ` · CHARGE {attr(ch, "Charge", 0)}/{Config.Heroes.Thor.Charge.Max}` end
+	if ch:GetAttribute("Hero") == "Iron" then s ..= ` · FUEL {math.floor(attr(ch, "Fuel", 0))} (double-tap jump flies)` end
+	if ch:GetAttribute("HammerAway") then s ..= " · MJOLNIR AWAY (1 recalls)" end
+	return s
+end
+
 function Hud.Start()
 	local gui = Instance.new("ScreenGui")
 	gui.Name, gui.ResetOnSpawn, gui.IgnoreGuiInset = "Hud", false, true
@@ -63,6 +74,30 @@ function Hud.Start()
 	local cross = frame(gui, UDim2.fromOffset(6, 6), UDim2.new(0.5, -3, 0.5, -3), Color3.new(1, 1, 1))
 	local big = text(gui, UDim2.fromOffset(700, 90), UDim2.fromScale(0.5, 0.3), Vector2.new(0.5, 0.5))
 	big.TextStrokeTransparency = 0
+	-- Spider-Sense: a flash on the screen edge pointing toward Doom's attack (SenseSeq/SenseDir/SenseKind on the character)
+	local sense = text(gui, UDim2.fromOffset(220, 40), UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+	sense.TextColor3, sense.Visible = Color3.fromRGB(255, 70, 70), false
+	local senseSeq, senseUntil = nil, 0
+	local leapFill, leapLabel = bar(gui, UDim2.fromOffset(180, 12), UDim2.new(0.5, -90, 0.5, 44), Color3.fromRGB(110, 220, 90))
+	leapLabel.Text = ""
+	local leapBar = leapFill.Parent :: Frame
+	leapBar.Visible = false
+	-- Hero picker (Prep only, Soldiers only): one button per hero that has a built kit; the server validates caps. Click again to clear.
+	local picker = frame(gui, UDim2.fromOffset(190, 34), UDim2.new(0.5, -95, 0, 120), Color3.new())
+	picker.BackgroundTransparency = 1
+	local pickList = Instance.new("UIListLayout")
+	pickList.Padding, pickList.Parent = UDim.new(0, 4), picker
+	local pickButtons: { [string]: TextButton } = {}
+	for id, def in Config.Heroes :: any do
+		if def.Abilities then
+			local b = Instance.new("TextButton")
+			b.Size, b.Text, b.TextScaled, b.Font = UDim2.fromOffset(190, 34), def.Name, true, Enum.Font.GothamBold
+			b.TextColor3, b.BackgroundColor3 = Color3.new(1, 1, 1), Color3.fromRGB(40, 40, 60)
+			b.Parent = picker
+			b.Activated:Connect(function() NetWorkEvents.Hero.Pick:FireServer(if player:GetAttribute("HeroPick") == id then "" else id) end)
+			pickButtons[id] = b
+		end
+	end
 	gui.Parent = player:WaitForChild("PlayerGui")
 
 	NetWorkEvents.Round.Result.OnClientEvent:Connect(function(winner: string)
@@ -73,7 +108,27 @@ function Hud.Start()
 	RunService.RenderStepped:Connect(function()
 		local phase = workspace:GetAttribute("Phase")
 		local role = player:GetAttribute("Role")
+		picker.Visible = phase == "Prep" and role == "Soldier"
+		for id, b in pickButtons do b.BackgroundColor3 = if player:GetAttribute("HeroPick") == id then Color3.fromRGB(60, 150, 80) else Color3.fromRGB(40, 40, 60) end
 		local ch = player.Character
+		local seq = ch and ch:GetAttribute("SenseSeq")
+		if seq ~= senseSeq then
+			senseSeq = seq
+			if seq ~= nil then senseUntil = os.clock() + Config.Heroes.Spider.Sense.Seconds end
+		end
+		sense.Visible = os.clock() < senseUntil and ch ~= nil
+		local cam = workspace.CurrentCamera
+		local sdir = ch and ch:GetAttribute("SenseDir")
+		if sense.Visible and cam and typeof(sdir) == "Vector3" then
+			local rel = cam.CFrame:VectorToObjectSpace(sdir)
+			local a = math.atan2(rel.X, -rel.Z) -- 0 = ahead, positive = right
+			sense.Position = UDim2.new(0.5, math.sin(a) * 260, 0.5, -math.cos(a) * 160)
+			sense.Text = `!! {string.upper(tostring(ch and ch:GetAttribute("SenseKind") or ""))}`
+		end
+		local leapAt, boulderAt = ch and ch:GetAttribute("LeapStart"), ch and ch:GetAttribute("BoulderStart") -- Hulk's charge meter (Gamma Leap / Boulder Throw)
+		local chargeAt, chargeMax = if typeof(leapAt) == "number" then leapAt elseif typeof(boulderAt) == "number" then boulderAt else nil, if typeof(leapAt) == "number" then Config.Heroes.Hulk.Leap.MaxCharge else Config.Heroes.Hulk.Boulder.MaxCharge
+		leapBar.Visible = chargeAt ~= nil
+		if chargeAt then leapFill.Size = UDim2.fromScale(math.clamp((workspace:GetServerTimeNow() - chargeAt) / chargeMax, 0, 1), 1) end
 		local hp, max = attr(ch, "Hp", 0), attr(ch, "MaxHp", 1)
 		myFill.Size = UDim2.fromScale(math.clamp(hp / max, 0, 1), 1)
 		myLabel.Text = `HP {math.ceil(hp)}/{math.ceil(max)}`
@@ -95,10 +150,24 @@ function Hud.Start()
 			overLabel.Text = if overOn then "OVERLOAD ACTIVE" elseif over >= Config.Doom.Overload.Max then "OVERLOAD READY (V)" else `OVERLOAD {math.floor(over)}`
 			ammo.Text = ""
 			kit.Text = `Q Laser {cd(ch, "CdLaser")} · E Blast {cd(ch, "CdBlast")} · R Chains {cd(ch, "CdChains")} · T Shield {cd(ch, "CdShield")} · Z X-ray {cd(ch, "CdXRay")} · hold Shift run · double-tap jump fly`
+		elseif role == "Doombot" then
+			ammo.Text = ""
+			kit.Text = `LMB Shoot · Shift Dash {cd(ch, "CdDash")} · double-tap jump hover · Z X-ray {cd(ch, "CdXRay")} · hold E Heal {cd(ch, "CdHeal")}`
 		else
 			local reloading = ch and ch:GetAttribute("Reloading")
 			ammo.Text = if reloading then "RELOADING..." else `{attr(ch, "Ammo", 0)}/{Config.Soldier.Rifle.Mag}`
-			kit.Text = `R reload · hold C slide · Q grenade x{attr(ch, "Charges", 0)}`
+			local hero = ch and ch:GetAttribute("Hero")
+			local def = if typeof(hero) == "string" then (Config.Heroes :: any)[hero] else nil
+			if def and def.Abilities then -- a hero: M1 + abilities + ultimate, none of the Soldier kit (rifle, grenade, slide, sprint, medical)
+				ammo.Text = ""
+				local parts = {}
+				local buster = ch ~= nil and ch:GetAttribute("BusterUntil") ~= nil and def.BusterAbilities ~= nil -- Iron Man's Hulkbuster swaps the whole kit
+				for i, name in (if buster then def.BusterAbilities else def.Abilities) do parts[i] = `{i} {name} {if i == 2 and ch and ch:GetAttribute("ShieldAway") then "AWAY" else cd(ch, (if buster then "CdB" else "Cd") .. i)}` end
+				local blockLeft = (if ch then attr(ch, "BlockUntil", 0) else 0) - workspace:GetServerTimeNow()
+				kit.Text = `{def.Name}{if blockLeft > 0 then `  [BLOCKING {string.format("%.1f", blockLeft)}s]` else ""}: LMB {if buster then def.BusterM1 else def.M1} · ` .. table.concat(parts, " · ") .. ` · V {def.Ult} {math.floor(attr(ch, "UltCharge", 0))}%{heroExtra(ch)}`
+			else
+				kit.Text = `R reload · Q grenade x{attr(ch, "Charges", 0)} · hold Shift sprint · hold C slide · H medkit x{attr(ch, "Medkits", 0)} · B bandage x{attr(ch, "Bandages", 0)} · hold F revive`
+			end
 		end
 
 		local doom = CollectionService:GetTagged("DoomUnit")[1]
@@ -111,7 +180,13 @@ function Hud.Start()
 		bossShield.Size = UDim2.fromScale(math.clamp(attr(doom, "Shield", 0) / math.max(dsMax, 1), 0, 1), 0.25)
 
 		if phase ~= "Resolution" and phase ~= "Rewards" then
-			big.Text = if phase == "Combat" and hp <= 0 and ch then "ELIMINATED" elseif phase == "Prep" then "PREPARE" else ""
+			local convertAt = player:GetAttribute("ConvertAt")
+			local downedUntil, reviving, healing = ch and ch:GetAttribute("DownedUntil"), ch and ch:GetAttribute("ReviveProgress"), ch and ch:GetAttribute("HealProgress")
+			big.Text = if phase == "Combat" and typeof(convertAt) == "number" then `{if role == "Doombot" then "REBUILDING" else "CONVERTING TO DOOMBOT"} IN {math.max(0, math.ceil(convertAt - workspace:GetServerTimeNow()))}s`
+				elseif phase == "Combat" and typeof(downedUntil) == "number" then `DOWNED  {math.max(0, math.ceil(downedUntil - workspace:GetServerTimeNow()))}s  (a teammate can revive you)`
+				elseif phase == "Combat" and typeof(reviving) == "number" then `REVIVING {math.floor(reviving * 100)}%`
+				elseif phase == "Combat" and typeof(healing) == "number" then `HEALING {math.floor(healing * 100)}%`
+				elseif phase == "Combat" and hp <= 0 and ch then "ELIMINATED" elseif phase == "Prep" then "PREPARE" else ""
 			big.TextColor3 = Color3.new(1, 1, 1)
 		end
 	end)

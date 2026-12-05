@@ -1,6 +1,6 @@
 --!strict
 -- Server-only Doombots: dt-driven spawning, time-sliced AI (Idle/Chase/Attack), shared combat pipeline.
--- Bots are plain R15 humanoids registered with CombatService, so limb damage/injuries apply to them.
+-- Bots are plain R6 humanoids registered with CombatService, so limb damage/injuries apply to them.
 local CollectionService = game:GetService("CollectionService")
 local Debris = game:GetService("Debris")
 local PathfindingService = game:GetService("PathfindingService")
@@ -151,7 +151,8 @@ function DoombotService.Start()
 		for _, fn in killedHandlers do task.spawn(fn, model, killer) end
 	end)
 	task.spawn(function() -- CreateHumanoidModel yields; don't hold up other services' Start
-		template = Players:CreateHumanoidModelFromDescription(Instance.new("HumanoidDescription"), Enum.HumanoidRigType.R15)
+		template = Players:CreateHumanoidModelFromDescription(Instance.new("HumanoidDescription"), Enum.HumanoidRigType.R6)
+		;(template :: Model).PrimaryPart = (template :: Model):FindFirstChild("HumanoidRootPart") :: BasePart -- R6 models come with the Head as pivot; PivotTo/ScaleTo must work from the root like a real character
 	end)
 end
 

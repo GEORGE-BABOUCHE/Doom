@@ -8,7 +8,8 @@ One file per topic: read ONLY the one you need. Game design facts live in `GDD-N
 - [[Inputs]] — Input Action System, keys per device, touch buttons
 - [[Rounds]] — phases, roles, win conditions, admin hooks
 - [[Voxels]] — destruction API, debris, what is missing
-- [[Doombots]] — old wave bots (off), BotService solo-test AI
+- [[Heroes]] — hero framework (picks, kits, modifiers, stagger), Captain America
+- [[Doombots]] — player Doombots (conversion, kit), old wave bots (off), BotService solo-test AI
 - [[AntiCheat]] — validators, what is missing
 - [[Character-rig]] — rig, scaling, rotation gotcha
 - [[Studio-testing]] — how to test in Studio/MCP + gotchas (READ before testing)

@@ -10,6 +10,7 @@ local DoomService = require(script.Parent.DoomService)
 local RoundService = require(script.Parent.RoundService)
 local SoldierService = require(script.Parent.SoldierService)
 local VoxelService = require(script.Parent.VoxelService)
+local HeroService = require(script.Parent.HeroService)
 
 local AdminService = {}
 local fastOriginal: { [string]: number }? = nil
@@ -34,6 +35,8 @@ local commands: { [string]: (Player, string) -> () } = {
 	role = function(p, a) if a == "Doom" or a == "Soldier" then RoundService.setRole(p, a) end end,
 	heal = function(p) local c = char(p); if c then CombatService.reset(c) end end,
 	hp = function(p, a) local c, n = char(p), tonumber(a); if c and n then CombatService.setHp(c, n) end end,
+	hero = function(p, a) HeroService.pick(p, if a == "" then nil else a, true) end, -- Captain|Spider|Hulk|Thor|Iron, empty clears
+	revive = function(p) local c = char(p); if c then CombatService.revive(c, Config.Medical.ReviveHp) end end,
 	kill = function(p) local c = char(p); if c then CombatService.damage(c, 1e6, "Admin") end end,
 	god = function(p) local c = char(p); if c then c:SetAttribute("God", if c:GetAttribute("God") then nil else true) end end,
 	bleed = function(p, a) local c = char(p); if c then CombatService.damage(c, 1, "Admin", { bleed = a }) end end, -- a = Light|Moderate|Severe
@@ -47,6 +50,7 @@ local commands: { [string]: (Player, string) -> () } = {
 	end,
 	clearbots = function() BotService.clear() end,
 	voxels = function() VoxelService.reset() end,
+	hitboxes = function() workspace:SetAttribute("DebugHits", if workspace:GetAttribute("DebugHits") then nil else true) end, -- toggle: draw every ray / hitbox (EasyCast)
 	cooldowns = function() DoomService.resetCooldowns() end, -- also fills fuel and Overload
 	tp = function(p, a)
 		local c = char(p)

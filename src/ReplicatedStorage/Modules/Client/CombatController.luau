@@ -9,6 +9,7 @@ local RunService = game:GetService("RunService")
 local Config = require(ReplicatedStorage.Modules.Shared.Config)
 local NetWorkEvents = require(ReplicatedStorage.NetWorking.NetWorkEvents)
 local Aim = require(script.Parent.Aim)
+local Rig = require(ReplicatedStorage.Modules.Shared.Rig)
 local Inputs = require(script.Parent.Inputs)
 
 local S = Config.Soldier
@@ -106,7 +107,7 @@ local function stepRooted(ch: Model, root: BasePart)
 		local params = RaycastParams.new()
 		params.FilterDescendantsInstances = { ch }
 		local hit = workspace:Raycast(root.Position, Vector3.new(0, -300, 0), params)
-		local stand = if hum then hum.HipHeight + root.Size.Y / 2 else 3
+		local stand = if hum then Rig.standHeight(hum, root) else 3
 		local gap = if hit then root.Position.Y - hit.Position.Y - stand else 0
 		if chainDriver then chainDriver.VectorVelocity = Vector3.new(0, if gap > 0.5 then -70 else 0, 0) end
 	elseif chainDriver then
@@ -122,6 +123,13 @@ function CombatController.Start()
 	local acc = 0
 
 	actions.SoldierReload.Pressed:Connect(function() NetWorkEvents.Combat.Reload:FireServer() end)
+	actions.SoldierSprint.Pressed:Connect(function() NetWorkEvents.Combat.Sprint:FireServer(true) end)
+	actions.SoldierSprint.Released:Connect(function() NetWorkEvents.Combat.Sprint:FireServer(false) end)
+	for _, kind in { "Revive", "Medkit", "Bandage" } do -- hold to channel, release to cancel
+		local a = actions["Soldier" .. kind]
+		a.Pressed:Connect(function() NetWorkEvents.Medical.Use:FireServer(kind, true) end)
+		a.Released:Connect(function() NetWorkEvents.Medical.Use:FireServer(kind, false) end)
+	end
 	actions.SoldierSlide.Pressed:Connect(function() local ch, root = me(); if ch and root then startSlide(ch, root) end end)
 	actions.SoldierSlide.Released:Connect(function() stopSlide(true) end)
 	actions.SoldierThrow.Pressed:Connect(function()

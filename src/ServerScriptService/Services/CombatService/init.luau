@@ -6,12 +6,18 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Modules.Shared.Config)
 local CollectionService = game:GetService("CollectionService")
 local Vitals = require(script.Vitals)
+local HeroRules = require(ReplicatedStorage.Modules.Shared.HeroRules)
 
 local CombatService = {}
 export type Opts = { bleed: string?, injury: string? }
 
 local combatants: { [Model]: Vitals.State } = {}
 local baseSpeed: { [Model]: number } = {}
+-- Damage modifiers (heroes): each returns a multiplier <= 1 for an incoming hit; auras never stack, the strongest wins.
+local modifiers: { (Model, number, Model?) -> number } = {}
+local bleedMult: (Model) -> number = function() return 1 end
+local ccState: { [Model]: { ccUntil: number, immuneUntil: number } } = {}
+local hitAt: { [Model]: number } = {} -- last time damage() actually hurt a model (heals/revives are interrupted by it; bleed does not count)
 local diedHandlers: { (Model, any) -> () } = {}
 local shieldHandlers: { (Model) -> () } = {}
 
@@ -34,7 +40,11 @@ local function sync(model: Model, s: Vitals.State)
 	model:SetAttribute("Arm", s.arm)
 	model:SetAttribute("Leg", s.leg)
 	local hum = model:FindFirstChildOfClass("Humanoid")
-	if hum then hum.WalkSpeed = if model:GetAttribute("Rooted") then 0 else (baseSpeed[model] or 16) * Vitals.speedMult(s, Config) end
+	if hum then hum.WalkSpeed = if model:GetAttribute("Rooted") then 0 elseif s.downed then Config.Medical.CrawlSpeed else (baseSpeed[model] or 16) * Vitals.speedMult(s, Config) * (if (model:GetAttribute("StaggerUntil") or 0) > workspace:GetServerTimeNow() then Config.Hero.StaggerSpeedMult else 1) * (if (model:GetAttribute("SlowUntil") or 0) > workspace:GetServerTimeNow() then ((model:GetAttribute("SlowMult") :: number?) or 1) else 1) * (if model:GetAttribute("Sprinting") then Config.Soldier.Sprint.SpeedMult else 1) end
+	-- Downed: crawl, no jump, and a countdown the HUD can show
+	if hum and s.downed ~= (model:GetAttribute("Downed") == true) then hum.JumpHeight = if s.downed then 0 else 7.2 end
+	model:SetAttribute("Downed", if s.downed then true else nil)
+	model:SetAttribute("DownedUntil", if s.downed then workspace:GetServerTimeNow() + s.downT else nil) -- server time the bleed-out ends
 end
 
 -- team: "Survivor" | "Doom" | "Bot". Registering again resets the model (full heal, injuries, shield).
@@ -65,13 +75,27 @@ end
 function CombatService.damage(model: Model, amount: number, source: any, opts: Opts?)
 	local s = combatants[model]
 	if not s or model:GetAttribute("God") then return end
-	local lost, _, brokeNow, died = Vitals.damage(s, amount)
+	local src: Model? = if typeof(source) == "Instance" then (if source:IsA("Player") then source.Character else if source:IsA("Model") then source else nil) else nil
+	local mults = {}
+	for _, fn in modifiers do table.insert(mults, fn(model, amount, src)) end
+	amount *= HeroRules.strongest(mults)
+	if amount <= 0 then return end -- fully absorbed (e.g. a frontal Vibranium Block)
+	local lost, _, brokeNow, died = Vitals.damage(s, amount, model:GetAttribute("Team") == "Survivor", Config.Medical.BleedOut)
 	if brokeNow then for _, fn in shieldHandlers do task.spawn(fn, model) end end
+	if lost > 0 then hitAt[model] = os.clock() end
 	if opts and lost > 0 then
 		if opts.bleed then Vitals.startBleed(s, Config, opts.bleed) end
 		if opts.injury then Vitals.injure(s, opts.injury) end
 	end
 	finish(model, s, source, died)
+end
+
+-- Gets a downed target back up (the 4 s channel is MedicalService's job). Returns whether it worked.
+function CombatService.revive(model: Model, hp: number): boolean
+	local s = combatants[model]
+	if not (s and Vitals.revive(s, hp)) then return false end
+	sync(model, s)
+	return true
 end
 
 -- Sets the current shield (and the displayed max if it is higher).
@@ -105,7 +129,11 @@ function CombatService.Tick(_, dt: number)
 	for model, s in combatants do
 		if not s.dead then
 			local before = s.hp
-			local died = Vitals.tick(s, Config, dt)
+			local died = Vitals.tick(s, Config, dt, bleedMult(model))
+			local stag = model:GetAttribute("StaggerUntil")
+			if stag and stag <= workspace:GetServerTimeNow() then model:SetAttribute("StaggerUntil", nil); sync(model, s) end
+			local slowUntil = model:GetAttribute("SlowUntil")
+			if slowUntil and slowUntil <= workspace:GetServerTimeNow() then model:SetAttribute("SlowUntil", nil); model:SetAttribute("SlowMult", nil); sync(model, s) end
 			if died then finish(model, s, "Bleed", true) elseif s.hp ~= before then sync(model, s) end
 		end
 	end
@@ -121,6 +149,60 @@ function CombatService.inRadius(team: string, pos: Vector3, radius: number): { M
 end
 function CombatService.getState(model: Model): Vitals.State? return combatants[model] end
 function CombatService.getHp(model: Model): number? local s = combatants[model]; return s and s.hp end
+-- Plain heal (Doombots repairing Doom/themselves). No effect on the dead; a downed target needs a revive first.
+function CombatService.heal(model: Model, hp: number)
+	local s = combatants[model]
+	if not s or s.dead or s.downed then return end
+	s.hp = math.min(s.maxHp, s.hp + hp)
+	sync(model, s)
+end
+function CombatService.addModifier(fn: (Model, number, Model?) -> number) table.insert(modifiers, fn) end
+function CombatService.setBleedMult(fn: (Model) -> number) bleedMult = fn end
+
+-- Shared crowd-control guardrail (GDD 7: shared stun immunity): staggers (slows) the target for secs; refused during a stagger,
+-- during the immunity window after it, or while the model has StunImmuneUntil (Doom: Overload / hero-count scaling).
+function CombatService.stagger(model: Model, secs: number): boolean
+	local s = combatants[model]
+	if not s or s.dead or (model:GetAttribute("StunImmuneUntil") or 0) > workspace:GetServerTimeNow() then return false end
+	local st = ccState[model]
+	if not st then st = { ccUntil = 0, immuneUntil = 0 }; ccState[model] = st; model.Destroying:Once(function() ccState[model] = nil end) end
+	local extra = (model:GetAttribute("StunImmunityExtra") or 0) :: number
+	if not HeroRules.tryStagger(st, os.clock(), secs, Config.Hero.CCImmunity + extra) then return false end
+	model:SetAttribute("StaggerUntil", workspace:GetServerTimeNow() + secs)
+	sync(model, s)
+	return true
+end
+
+-- Plain slow (not a CC: no immunity window): the strongest active slow wins and the timer refreshes. Clients read SlowMult/SlowUntil
+-- too, because Doom's flight is client-driven and ignores WalkSpeed.
+function CombatService.slow(model: Model, mult: number, secs: number)
+	local s = combatants[model]
+	if not s or s.dead then return end
+	local active = (model:GetAttribute("SlowUntil") or 0) > workspace:GetServerTimeNow()
+	model:SetAttribute("SlowMult", if active then math.min(mult, (model:GetAttribute("SlowMult") :: number?) or 1) else mult)
+	model:SetAttribute("SlowUntil", workspace:GetServerTimeNow() + secs)
+	sync(model, s)
+end
+
+-- Recomputes WalkSpeed from the current modifiers (after setting an attribute such as Sprinting).
+function CombatService.refreshSpeed(model: Model)
+	local s = combatants[model]
+	if s then sync(model, s) end
+end
+function CombatService.lastHit(model: Model): number return hitAt[model] or 0 end
+-- Medkit: hp, stops all bleeding, cures limb injuries. No effect on the dead or downed (revive first).
+function CombatService.medkit(model: Model, hp: number)
+	local s = combatants[model]
+	if not s or s.dead or s.downed then return end
+	s.hp = math.min(s.maxHp, s.hp + hp)
+	s.arm, s.leg = false, false
+	Vitals.treat(s, "All")
+	sync(model, s)
+end
+function CombatService.isDowned(model: Model?): boolean
+	local s = model and combatants[model]
+	return s ~= nil and s.downed
+end
 function CombatService.isAlive(model: Model?): boolean
 	local s = model and combatants[model]
 	return s ~= nil and not s.dead

@@ -1,6 +1,6 @@
 # Heroes (GDD 7): 5-hero launch roster
 Unlocked with shared currency, chosen in Intermission. NOT unique per player (duplicates allowed within the total cap). Non-stacking auras, shared stun-immunity guardrails. Each: 1 passive, 4 abilities, 1 ultimate, ONE life per round.
-IP note: the GDD calls them Iron Man/Thor/Captain America/Hulk/Spider-Man while saying "original branding". Those are third-party trademarks; use internal codenames in code and placeholders until you decide.
+IP note (resolved 2026-12-04): the user chose to KEEP the real names; ids stay internal, display names live in Config.Heroes (see Decisions).
 
 | Hero | Slot cap | Role | Unlock |
 |---|---|---|---|

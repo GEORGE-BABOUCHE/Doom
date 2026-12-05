@@ -12,3 +12,5 @@
 - **Laser:** Doom moves slowly while it is on (x0.35) and turns his body at the beam's turn rate (45 deg/s).
 - **Slide cooldown 2.0 s** (GDD says 4.5 s: too long in play).
 - **Arcane Chains = STUN, not a grab:** target is rooted to the ground (no move/jump, abilities blocked), 3 s or until the chain (80 Hp) is shot free.
+- **Hero names (2026-12-04):** keep the real names from the GDD (Iron Man, Thor, Captain America, Hulk, Spider-Man) as display strings. Code uses stable ids (`Captain`, `Spider`, `Hulk`, `Thor`, `Iron`); `Config.Heroes[id].Name` is the only place the name lives, so a rename (trademark risk on Roblox) is a one-table edit.
+- **Heroes keep the Soldier loadout** (rifle, slide, medical) on top of the hero kit; hero keys are 1-4 + V (GDD silent, placeholder). Hero HP 150, ult charge 60 s: placeholders.

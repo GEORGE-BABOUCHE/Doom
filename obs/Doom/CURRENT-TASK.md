@@ -1,21 +1,23 @@
-# Current Task (end of session 2026-12-03)
-**Read first:** this file, then only the note you need ([[HOW-IT-WORKS]] code notes, [[00-Index]] GDD notes). The **Complete GDD** (`GDD/Complete GDD.md`) is the source of truth; the user's overrides are in [[Decisions]]. Plan: [[00-MASTER-PLAN]] v4 (progress list at the bottom).
+# Current Task (2026-12-04, end of session)
+**Read first:** this file, then only the note you need ([[HOW-IT-WORKS]], [[00-Index]]). Complete GDD is the source of truth; overrides in [[Decisions]]. Hero details and per-round changes: [[Heroes]] (Notes/Heroes.md, rounds 3-11).
 
 ## State
-Solo-playable Doom-vs-Soldiers prototype in Studio (placeholder cube arena). Built and verified with one player (scripts + real input): soldier kit, Doom full kit (punch, Laser, Blast, Chains-stun, Shield, X-ray, Overload, fuel, Overdrive, Flight by double-tap jump), hold/steer/release Slide (2.0 s cooldown), IAS inputs for keyboard/gamepad/touch, Feel pass, HUD, admin panel (ADMIN button / F2), AI soldiers + dummy Doom for solo tests. Details: [[Combat]], [[Inputs]], [[Rounds]].
+All 5 heroes built and tested solo. THE GAME IS R6 (see "Round 11"): `Shared/Rig.standHeight`, R6 bot templates (PrimaryPart = HumanoidRootPart), `StarterPlayer/StarterCharacter` R6 model (place-file instance). Movement abilities run through `Client/Mover` (scripted); Spider's wall crawl is `Client/Cling` (jump near a wall, camera-relative W on the surface, all-fours R6 pose, auto corner/ceiling switching); Iron's Hulkbuster is a worn 12-stud placeholder suit (`IronBuster` SCALE 0.6) thrown + exploded at the end; Doombot Heal repairs Doom's Shield (verified). Phase 3 and voxels done.
 
-## NOT verified / known gaps
-- Anything with 2+ real players: chain stun pull-down on the victim's client, Doom wall pass-through under latency (use `rbx-network-simulator` skill), Doom role assignment, disconnect cases.
-- Visual check of camera shake, damage flash, hit marker, slide/Overdrive FOV; real touch device and gamepad.
-- Laser now starts where Doom faces (edited after the last test): re-test.
-- Balance is all placeholder: Doom HP 10000 (3 AI soldiers kill him in about a minute), shield 450, soldier HP 100.
-- Voxel tech is the MVP version (no octree/greedy meshing/pooling); not benchmarked on mobile.
+## WAITING for the user
+- Save the place (Ctrl+S): it holds the new R6 `StarterCharacter` and `EnableMouseLockOption = false`. Check Game Settings > Avatar > R6.
+- Feel/balance feedback: crawl (speed 11, `SPEED`/`LOCK` in Cling.luau), Thor recall (0.3 s) + auto-recall 0.5 s (`Throw.AutoRecall`), Thor flight, Hulk leap/boulder, Hulkbuster kit, Spider grapple, flight AO responsiveness (200).
+- Design call: where the `DoombotSpawn` hatches go (tag parts "DoombotSpawn"; none on the map, fallback spawn is used).
+- A 2-player test (nothing seen by a second client yet).
 
-## Next steps (suggested order)
-1. User playtests Phase 1+2 and gives feel/balance feedback; tune `Config.luau`.
-2. Network test of Doom movement + chain stun with the user's 2-player session; then voxel upgrade + mobile benchmark.
-3. Phase 3: downed/revive (dead players cannot be revived), medkit/bandage, Doombot conversion (8 s, cap 6, 12 s rebuild, 4-ability kit, AI fallback; reuse `DoombotService` brain for the fallback).
-4. Phase 4 heroes (names come from Config; IP concern: GDD names third-party characters) etc.
+## Known gaps / unverified
+- Doombot hover height on R6 with a real Doombot unit (uses `Rig.standHeight`; my solo check was inconclusive).
+- Crawl pose is local to the owner's client; limbs may clip the wall (R6 limbs collide), not checked with a real camera/mouse.
+- Hero flight, hover and crawl are client-enforced (shortcut notes); no server speed validation.
+- Touch layout (ATK button, hidden Ab4 for Iron, jump-to-crawl on touch) never seen on a device.
 
-## Gotchas
-[[Studio-testing]]: touch files for Argon, restart Play, use `AdminCmd` hook + `noend`, execute_luau modules are separate copies, keys via the real input tools.
+## Test gotchas (save time)
+- `execute_luau` (Server) `require` of a service = a SEPARATE module instance: register test units from a real `Script` in ServerScriptService. Calls issued in the same message may run in parallel: sequence setup before firing events.
+- `execute_luau` resets a Scriptable camera at the end of the call; keep a RenderStepped loop that re-sets it (see Notes/Heroes.md round 8).
+- Play must be restarted after any client or server module edit; `touch` files for Argon; syntax check with `luau-analyze.exe` (only SyntaxError lines matter, Roblox globals are reported as unknown).
+- Ult needs `UltCharge = 100` set from the Server datamodel, then press V.

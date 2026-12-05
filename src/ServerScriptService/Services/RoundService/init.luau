@@ -13,6 +13,7 @@ local DoomService = require(script.Parent.DoomService)
 local DoombotService = require(script.Parent.DoombotService)
 local SoldierService = require(script.Parent.SoldierService)
 local VoxelService = require(script.Parent.VoxelService)
+local HeroService = require(script.Parent.HeroService)
 
 local R = Config.Round
 local RoundService = {}
@@ -53,6 +54,7 @@ local function spawnPlayer(p: Player)
 			ch:PivotTo(CFrame.new(R.SurvivorSpawn))
 			CombatService.register(ch, Config.Soldier.Hp, "Survivor", Config.Soldier.WalkSpeed)
 			SoldierService.refill(ch)
+			HeroService.equip(p) -- picked hero (if any) replaces the plain Soldier registration
 		end
 	end)
 end
@@ -84,12 +86,13 @@ local function enter(newPhase: string)
 	if newPhase == "Lobby" then
 		VoxelService.reset()
 		winner, doomEver, survivorsEver = nil, false, false
-		for _, p in Players:GetPlayers() do p:SetAttribute("Role", nil); spawnPlayer(p) end
+		for _, p in Players:GetPlayers() do p:SetAttribute("Role", nil); p:SetAttribute("HeroPick", nil); spawnPlayer(p) end -- picks are per round
 	elseif newPhase == "Prep" then
 		assignRoles()
 		for _, p in Players:GetPlayers() do spawnPlayer(p) end
 	elseif newPhase == "Combat" then
 		doomEver, survivorsEver = false, false
+		DoomService.applyScaling(HeroService.heroCount()) -- GDD 14: Doom scales with the heroes picked in Prep
 	elseif newPhase == "Resolution" then
 		NetWorkEvents.Round.Result:FireAllClients(winner or "Draw")
 		for _, fn in endedHandlers do task.spawn(fn, winner or "Draw") end
@@ -112,6 +115,7 @@ function RoundService.setRole(p: Player, role: string)
 end
 
 function RoundService.Start()
+	game:GetService("StarterPlayer").EnableMouseLockOption = false -- the default shift lock sits on Shift (sprint/run/dash); ShiftLock.luau is the Alt version
 	Players.CharacterAutoLoads = false -- we decide when characters (re)spawn: none during Combat
 	replica:Replicate()
 	local function track(p: Player)
@@ -122,7 +126,7 @@ function RoundService.Start()
 			end)
 		end)
 		if phase == "Prep" then p:SetAttribute("Role", "Soldier") end -- late joiner is a Soldier, not a role-less fighter
-		if phase ~= "Combat" then spawnPlayer(p) end -- joiners during Combat wait (Doombot conversion comes later)
+		if phase ~= "Combat" then spawnPlayer(p) else require(script.Parent.ConversionService).convertNow(p) end -- joiners during Combat enter as Doombots
 	end
 	Players.PlayerAdded:Connect(track)
 	for _, p in Players:GetPlayers() do track(p) end

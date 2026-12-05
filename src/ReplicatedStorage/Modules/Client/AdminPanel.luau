@@ -16,7 +16,7 @@ local SECTIONS: { { string | { { string } } } } = {
 		{ "Light bleed", "bleed", "Light" }, { "Moderate bleed", "bleed", "Moderate" }, { "Severe bleed", "bleed", "Severe" }, { "Stop bleeding", "treat", "" },
 		{ "Injure arm", "injure", "Arm" }, { "Injure leg", "injure", "Leg" }, { "Refill ammo + grenades", "ammo", "" } } },
 	{ "Opponents", { { "Spawn 3 AI soldiers", "ai", "3" }, { "Spawn dummy Doom", "dummy", "" }, { "Clear test bots", "clearbots", "" } } },
-	{ "World", { { "Reset castle", "voxels", "" }, { "Doom: full fuel+Overload, no cooldowns", "cooldowns", "" }, { "TP center", "tp", "center" }, { "TP survivor spawn", "tp", "survivor" }, { "TP Doom spawn", "tp", "doom" } } },
+	{ "World", { { "Show hitboxes + rays (toggle)", "hitboxes", "" }, { "Reset castle", "voxels", "" }, { "Doom: full fuel+Overload, no cooldowns", "cooldowns", "" }, { "TP center", "tp", "center" }, { "TP survivor spawn", "tp", "survivor" }, { "TP Doom spawn", "tp", "doom" } } },
 }
 
 function AdminPanel.Start()

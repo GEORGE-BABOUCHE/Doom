@@ -7,7 +7,9 @@ local Config = require(ReplicatedStorage.Modules.Shared.Config)
 local NetWorkEvents = require(ReplicatedStorage.NetWorking.NetWorkEvents)
 local AntiCheat = require(script.Parent.AntiCheatService)
 local CombatService = require(script.Parent.CombatService)
+local HeroRules = require(ReplicatedStorage.Modules.Shared.HeroRules)
 local VoxelService = require(script.Parent.VoxelService)
+local EasyCast = require(ReplicatedStorage.Packages.EasyCast)
 
 local D = Config.Doom
 local DoomService = {}
@@ -20,8 +22,13 @@ type St = {
 	overload: number, overloadEnd: number, xrayEnd: number,
 	shieldOn: boolean, shieldLeft: number, shieldReady: number,
 	chains: { Chain },
+	scale: typeof(HeroRules.doomScale(0)), -- GDD 14: scaling by active hero count
 }
 local states: { [Model]: St } = {}
+local attackHandlers: { (Model, string) -> () } = {}
+-- Spider-Sense etc.: told when Doom STARTS an attack ("Punch" | "Blast" | "Laser" | "Chains").
+function DoomService.onAttack(fn: (Model, string) -> ()) table.insert(attackHandlers, fn) end
+local function signal(m: Model, kind: string) for _, fn in attackHandlers do task.spawn(fn, m, kind) end end
 
 local function st(m: Model): St
 	local s = states[m]
@@ -29,7 +36,7 @@ local function st(m: Model): St
 		s = {
 			combo = 0, lastPunch = -1e9, cd = {}, laserEnd = 0, laserNext = 0, laserDir = Vector3.zAxis, aim = Vector3.zAxis,
 			fuel = D.Fuel.Max, mode = "Walk", lastFuelUse = 0, overload = 0, overloadEnd = 0, xrayEnd = 0,
-			shieldOn = false, shieldLeft = D.Shield.Capacity, shieldReady = 0, chains = {},
+			shieldOn = false, shieldLeft = D.Shield.Capacity, shieldReady = 0, chains = {}, scale = HeroRules.doomScale(0),
 		}
 		states[m] = s
 		m.Destroying:Once(function() states[m] = nil end)
@@ -45,7 +52,14 @@ local function doomOf(player: Player): (Model?, BasePart?, St?)
 	return ch, root, st(ch)
 end
 
-local function victimsIn(pos: Vector3, radius: number): { Model } return CombatService.inRadius("Survivor", pos, radius) end
+-- Hit checks: punch = oriented BOX overlap, Blast = SPHERE overlap, Chains = RAY, Laser = SPHERECAST (see EasyCast; debug via workspace.DebugHits).
+local function survivor(m: Model): boolean return CombatService.getTeam(m) == "Survivor" and CombatService.isAlive(m) end
+local function victimsOf(parts: { BasePart }): { Model } return EasyCast.modelsOf(parts, survivor) end
+local function excluding(m: Model): RaycastParams
+	local p = RaycastParams.new()
+	p.FilterType, p.FilterDescendantsInstances = Enum.RaycastFilterType.Exclude, { m }
+	return p
+end
 local function now(): number return os.clock() end
 local function serverNow(): number return workspace:GetServerTimeNow() end
 local function overloadOn(s: St): boolean return s.overloadEnd > now() end
@@ -59,7 +73,7 @@ end
 -- Overload meter (GDD): +2 soldier hit, +15 elimination, +1 voxel cluster, ...
 local function gain(m: Model, s: St, amount: number)
 	if overloadOn(s) then return end
-	s.overload = math.min(D.Overload.Max, s.overload + amount)
+	s.overload = math.min(D.Overload.Max, s.overload + amount * s.scale.overloadGain)
 	m:SetAttribute("Overload", s.overload)
 end
 
@@ -74,6 +88,25 @@ end
 
 -- "Doom cannot attack while the Energy Shield is up."
 local function canAttack(s: St): boolean return not s.shieldOn end
+
+-- GDD 14: Doom scales with the number of active heroes (HP, shield, fuel regen, Overload gain, stun immunity). Called when Combat starts.
+function DoomService.applyScaling(heroes: number)
+	local sc = HeroRules.doomScale(heroes)
+	for m, s in states do
+		s.scale = sc
+		s.shieldLeft = D.Shield.Capacity * sc.shield
+		CombatService.register(m, D.Hp * sc.hp, "Doom", D.WalkSpeed) -- re-register = full health at the new maximum
+		m:SetAttribute("StunImmunityExtra", sc.stunImmunity)
+	end
+end
+
+-- Heroes interrupt Doom (Shield Bash etc.): cancels a running Laser. Not during Overload (GDD: "interrupts Doom outside Overload").
+function DoomService.interrupt(m: Model): boolean
+	local s = states[m]
+	if not s or overloadOn(s) then return false end
+	if s.laserEnd > 0 then s.laserEnd = now() end -- Tick sees it expired and cleans up (attribute, speed)
+	return true
+end
 
 function DoomService.resetCooldowns()
 	for m, s in states do
@@ -92,14 +125,18 @@ local function punch(player: Player, aim: Vector3)
 	if t - s.lastPunch < D.Punch.Swing then return end
 	s.combo = if t - s.lastPunch > D.Punch.ComboReset then 1 else s.combo % 3 + 1
 	s.lastPunch = t
+	signal(ch, "Punch")
 	local dmg = D.Punch.Damage[s.combo] * dmgMult(s)
-	for _, v in victimsIn(root.Position, D.Punch.Range) do
-		local to = v:GetPivot().Position - root.Position
-		if to.Magnitude < 1e-3 or math.deg(math.acos(math.clamp(to.Unit:Dot(aim), -1, 1))) <= D.Punch.ConeDeg then
-			CombatService.damage(v, dmg, player, if s.combo == 3 then { bleed = "Moderate" } else nil) -- 3rd hit = Moderate bleed
-			gain(ch, s, D.Overload.GainSoldier)
-			hitMark(player)
-		end
+	local scale = ch:GetScale()
+	local flat = Vector3.new(aim.X, 0, aim.Z)
+	if flat.Magnitude < 1e-3 then flat = root.CFrame.LookVector end
+	local len = D.Punch.Range
+	local cf = CFrame.lookAt(root.Position, root.Position + flat) * CFrame.new(0, 0, -len / 2) -- box starts at Doom, reaches Range ahead
+	local box = Vector3.new(D.Punch.BoxWidth * scale / 2, D.Punch.BoxHeight * scale / 2, len)
+	for _, v in victimsOf(EasyCast:overlapBox(cf, box, { overlap = EasyCast.overlapParams(nil, { ch }) })) do
+		CombatService.damage(v, dmg, player, if s.combo == 3 then { bleed = "Moderate" } else nil) -- 3rd hit = Moderate bleed
+		gain(ch, s, D.Overload.GainSoldier)
+		hitMark(player)
 	end
 	ch:SetAttribute("Combo", s.combo)
 end
@@ -108,12 +145,13 @@ local function blast(player: Player)
 	local ch, root, s = doomOf(player)
 	if not (ch and root and s) or not canAttack(s) or onCd(s, "Blast") then return end
 	startCd(ch, s, "Blast", D.Blast.Cooldown)
+	signal(ch, "Blast")
 	local pos = root.Position
 	local mult = dmgMult(s)
 	local outer = D.Blast.OuterRadius * (if overloadOn(s) then D.Overload.BlastRadiusMult else 1)
 	local inner = D.Blast.InnerRadius * (if overloadOn(s) then D.Overload.BlastRadiusMult else 1)
 	if VoxelService.damageSphere(pos, outer, 400, player) > 0 then gain(ch, s, D.Overload.GainVoxelCluster) end
-	for _, v in victimsIn(pos, outer) do
+	for _, v in victimsOf(EasyCast:overlapSphere(pos, outer, { overlap = EasyCast.overlapParams(nil, { ch }) })) do
 		local d = (v:GetPivot().Position - pos).Magnitude
 		CombatService.damage(v, (if d <= inner then D.Blast.Inner else D.Blast.Outer) * mult, player, { bleed = D.Blast.Bleed })
 		gain(ch, s, D.Overload.GainSoldier)
@@ -129,6 +167,7 @@ local function laser(player: Player, aim: Vector3)
 	local ch, root, s = doomOf(player)
 	if not (ch and root and s) or not canAttack(s) or onCd(s, "Laser") or s.laserEnd > now() then return end
 	startCd(ch, s, "Laser", D.Laser.Cooldown)
+	signal(ch, "Laser")
 	-- The beam starts where Doom faces and swings toward the aim at the capped rate (his body follows it on the client).
 	local look = root.CFrame.LookVector
 	local start = Vector3.new(look.X, aim.Y, look.Z)
@@ -143,16 +182,13 @@ end
 local function chains(player: Player, aim: Vector3)
 	local ch, root, s = doomOf(player)
 	if not (ch and root and s) or not canAttack(s) or onCd(s, "Chains") then return end
-	local best, bestAng = nil, math.rad(D.Chains.ConeDeg)
-	for _, v in victimsIn(root.Position, D.Chains.Range) do
-		local to = v:GetPivot().Position - root.Position
-		if to.Magnitude > 1e-3 and not v:GetAttribute("ChainHp") then
-			local ang = math.acos(math.clamp(to.Unit:Dot(aim), -1, 1))
-			if ang <= bestAng then best, bestAng = v, ang end
-		end
-	end
-	if not best then return end
+	-- One thin ray from Doom through the crosshair point (the client sends root -> crosshair, so there is no camera parallax).
+	local hit = EasyCast:rayCast(root.Position, aim * D.Chains.Range, { params = excluding(ch) })
+	local best = hit and hit.Instance:FindFirstAncestorOfClass("Model")
+	while best and best.Parent and best.Parent:IsA("Model") do best = best.Parent end
+	if not (best and survivor(best)) or best:GetAttribute("ChainHp") then return end
 	startCd(ch, s, "Chains", D.Chains.Cooldown)
+	signal(ch, "Chains")
 	best:SetAttribute("ChainHp", D.Chains.Hp)
 	CombatService.setRooted(best, true)
 	table.insert(s.chains, { target = best, endT = now() + D.Chains.StunSeconds })
@@ -177,7 +213,7 @@ local function shield(player: Player)
 	elseif now() >= s.shieldReady then
 		s.shieldOn = true
 		CombatService.setShield(ch, s.shieldLeft)
-		CombatService.setShieldMax(ch, D.Shield.Capacity)
+		CombatService.setShieldMax(ch, D.Shield.Capacity * s.scale.shield)
 	end
 	ch:SetAttribute("ShieldOn", s.shieldOn)
 end
@@ -221,7 +257,7 @@ function DoomService.Start()
 	CombatService.onShieldBroken(function(m: Model)
 		local s = states[m]
 		if not s or not s.shieldOn then return end
-		s.shieldOn, s.shieldLeft, s.shieldReady = false, D.Shield.Capacity, now() + D.Shield.Cooldown -- full again after the 18 s cooldown
+		s.shieldOn, s.shieldLeft, s.shieldReady = false, D.Shield.Capacity * s.scale.shield, now() + D.Shield.Cooldown -- full again after the 18 s cooldown
 		m:SetAttribute("ShieldOn", false)
 		m:SetAttribute("CdShield", serverNow() + D.Shield.Cooldown)
 	end)
@@ -272,7 +308,7 @@ function DoomService.Tick(_, dt: number)
 			if VoxelService.damageSphere(ahead, D.Overdrive.DestroyRadius, D.Overdrive.DestroyDamage, m) > 0 then gain(m, s, D.Overload.GainVoxelCluster) end
 		elseif t - s.lastFuelUse >= D.Fuel.RegenDelay and grounded(m, root) then
 			local moving = Vector3.new(root.AssemblyLinearVelocity.X, 0, root.AssemblyLinearVelocity.Z).Magnitude > 1
-			s.fuel = math.min(D.Fuel.Max, s.fuel + (if moving then D.Fuel.RegenWalk else D.Fuel.RegenStill) * dt)
+			s.fuel = math.min(D.Fuel.Max, s.fuel + (if moving then D.Fuel.RegenWalk else D.Fuel.RegenStill) * s.scale.fuelRegen * dt)
 		end
 		if math.abs((m:GetAttribute("Fuel") or -1) - s.fuel) > 0.4 then m:SetAttribute("Fuel", s.fuel) end
 
@@ -298,10 +334,7 @@ function DoomService.Tick(_, dt: number)
 			if t >= s.laserNext then
 				s.laserNext = t + D.Laser.Tick
 				local origin = root.Position + Vector3.new(0, 1.5 * m:GetScale(), 0)
-				local params = RaycastParams.new()
-				params.FilterType = Enum.RaycastFilterType.Exclude
-				params.FilterDescendantsInstances = { m }
-				local hit = workspace:Raycast(origin, s.laserDir * D.Laser.Range, params)
+				local hit = EasyCast:sphereCast(origin, D.Laser.Radius * m:GetScale(), s.laserDir * D.Laser.Range, { params = excluding(m) })
 				if hit then
 					local victim = hit.Instance:FindFirstAncestorOfClass("Model")
 					if victim and CombatService.getTeam(victim) == "Survivor" then

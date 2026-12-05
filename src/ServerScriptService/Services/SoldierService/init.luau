@@ -9,6 +9,9 @@ local NetWorkEvents = require(ReplicatedStorage.NetWorking.NetWorkEvents)
 local Vitals = require(script.Parent.CombatService.Vitals)
 local AntiCheat = require(script.Parent.AntiCheatService)
 local CombatService = require(script.Parent.CombatService)
+local MedicalService = require(script.Parent.MedicalService)
+local HeroService = require(script.Parent.HeroService)
+local EasyCast = require(ReplicatedStorage.Packages.EasyCast)
 
 local S = Config.Soldier
 local SoldierService = {}
@@ -30,21 +33,30 @@ function SoldierService.refill(m: Model, infinite: boolean?)
 	local st: St = { ammo = S.Rifle.Mag, reloadEnd = 0, lastShot = 0, charges = S.Explosive.Charges, recharge = 0, slideReady = 0, infinite = infinite == true }
 	states[m] = st
 	publish(m, st)
+	MedicalService.refill(m)
 	m.Destroying:Once(function() states[m] = nil end)
 end
 
 local function startReload(m: Model, st: St)
 	if st.reloadEnd > 0 or st.ammo >= S.Rifle.Mag or m:GetAttribute("ChainHp") then return end -- chains interrupt reloads
 	local state = CombatService.getState(m)
-	st.reloadEnd = os.clock() + S.Rifle.Reload * (if state then Vitals.reloadMult(state, Config) else 1)
+	st.reloadEnd = os.clock() + S.Rifle.Reload * (if state then Vitals.reloadMult(state, Config) else 1) * HeroService.auraMult(m, "ReloadMult")
 	publish(m, st)
+end
+
+-- Heroes whose weapon is not the rifle (Captain America: his shield) cannot shoot or throw grenades.
+local function noRifle(m: Model): boolean
+	local h = m:GetAttribute("Hero")
+	local def = if typeof(h) == "string" then (Config.Heroes :: any)[h] else nil
+	return def ~= nil and def.NoRifle == true
 end
 
 -- One rifle shot. Returns the hit model (or nil). Used by the fire event and by AI soldiers.
 function SoldierService.shoot(m: Model, origin: Vector3, dir: Vector3): Model?
+	if noRifle(m) then return nil end
 	local st = states[m]
 	local state = CombatService.getState(m)
-	if not st or not state or state.dead then return nil end
+	if not st or not state or state.dead or state.downed then return nil end
 	local now = os.clock()
 	if st.reloadEnd > 0 or st.ammo <= 0 then return nil end
 	if now - st.lastShot < 0.9 / S.Rifle.Rate then return nil end
@@ -58,7 +70,7 @@ function SoldierService.shoot(m: Model, origin: Vector3, dir: Vector3): Model?
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = { m }
-	local hit = workspace:Raycast(origin, d * S.Rifle.Range, params)
+	local hit = EasyCast:rayCast(origin, d * S.Rifle.Range, { params = params })
 	local target = hit and hit.Instance:FindFirstAncestorOfClass("Model")
 	-- Arcane Chains: shooting while chained struggles against your own chain; a teammate's shot at a chained survivor chips it.
 	local own = m:GetAttribute("ChainHp")
@@ -78,12 +90,14 @@ local function explode(m: Model, pos: Vector3)
 	local e = Instance.new("Explosion") -- visual only: no pressure, no joint breaking
 	e.Position, e.BlastRadius, e.BlastPressure, e.DestroyJointRadiusPercent = pos, S.Explosive.Radius, 0, 0
 	e.Parent = workspace
+	EasyCast:showSphere(pos, S.Explosive.Radius)
 	CombatService.applyRadial(pos, S.Explosive.Radius, S.Explosive.Damage, playerOf(m) or m, TARGETS)
 end
 
 function SoldierService.throw(m: Model, origin: Vector3, dir: Vector3): boolean
+	if noRifle(m) then return false end
 	local st, state = states[m], CombatService.getState(m)
-	if not st or not state or state.dead or (st.charges <= 0 and not st.infinite) or m:GetAttribute("ChainHp") then return false end
+	if not st or not state or state.dead or state.downed or (st.charges <= 0 and not st.infinite) or m:GetAttribute("ChainHp") then return false end
 	if not st.infinite then st.charges -= 1 end
 	publish(m, st)
 	local p = Instance.new("Part")
@@ -122,6 +136,13 @@ function SoldierService.Start()
 		if not AntiCheat.validDirection(dir) or not AntiCheat.withinRange(origin, pos, Config.Combat.MaxOriginDrift) then return end
 		SoldierService.shoot(ch, origin, dir)
 	end)
+	-- Sprint: hold Shift, no stamina. Speed is applied by CombatService (Sprinting attribute); only upright Survivors sprint.
+	NetWorkEvents.Combat.Sprint.OnServerEvent:Connect(function(player: Player, hold: boolean)
+		local ch = player.Character
+		if not ch or CombatService.getTeam(ch) ~= "Survivor" or ch:GetAttribute("Hero") then return end -- heroes have no sprint
+		ch:SetAttribute("Sprinting", if hold and not CombatService.isDowned(ch) then true else nil)
+		CombatService.refreshSpeed(ch)
+	end)
 	NetWorkEvents.Combat.Reload.OnServerEvent:Connect(function(player: Player)
 		local ch = player.Character
 		local st = ch and states[ch]
@@ -130,7 +151,7 @@ function SoldierService.Start()
 	NetWorkEvents.Combat.Slide.OnServerEvent:Connect(function(player: Player)
 		local ch = player.Character
 		local st, state = ch and states[ch], ch and CombatService.getState(ch)
-		if not (ch and st and state) or state.dead then return end
+		if not (ch and st and state) or state.dead or state.downed or ch:GetAttribute("Hero") then return end -- heroes have no slide
 		local now = os.clock()
 		if now < st.slideReady or ch:GetAttribute("ChainHp") then return end
 		st.slideReady = now + S.Slide.Cooldown * Vitals.slideCooldownMult(state, Config)

@@ -16,6 +16,8 @@ local Config = require(ReplicatedStorage.Modules.Shared.Config)
 local NetWorkEvents = require(ReplicatedStorage.NetWorking.NetWorkEvents)
 local Aim = require(script.Parent.Aim)
 local Inputs = require(script.Parent.Inputs)
+local Status = require(script.Parent.Status)
+local Flight = require(script.Parent.Flight)
 
 local D = Config.Doom
 local player = Players.LocalPlayer
@@ -37,7 +39,7 @@ function DoomController.Start()
 
 	local function ability(id: string)
 		local ch, root = me()
-		local d = ch and root and Aim.dir(ch, root)
+		local d = ch and root and Aim.dir(ch, root, if id == "Laser" then 1.5 * ch:GetScale() else 0) -- the Laser fires from chest height
 		if d then NetWorkEvents.Doom.UseAbility:FireServer(id, d) end
 	end
 	actions.DoomLaser.Pressed:Connect(function() ability("Laser") end)
@@ -68,8 +70,7 @@ function DoomController.Start()
 		end
 	end)
 
-	local flightLv: LinearVelocity? = nil
-	local flightVel = Vector3.zero
+	local flyer = Flight.new()
 	local softened: { [BasePart]: boolean } = {}
 	local overlap = OverlapParams.new()
 	overlap.FilterType = Enum.RaycastFilterType.Include
@@ -84,17 +85,6 @@ function DoomController.Start()
 				softened[part] = nil
 			end
 		end
-	end
-
-	local function stopFlight(hum: Humanoid?)
-		if flightLv then
-			local att = flightLv.Attachment0
-			flightLv:Destroy()
-			if att then att:Destroy() end
-			flightLv = nil
-		end
-		flightVel = Vector3.zero
-		if hum then hum.PlatformStand = false end
 	end
 
 	RunService.Heartbeat:Connect(function(dt: number)
@@ -149,25 +139,10 @@ function DoomController.Start()
 
 		-- Flight: platform-stand and drive a smoothed velocity (camera-relative move keys, UP/jump climbs, DOWN descends)
 		if mode == "Flight" and alive then
-			hum.PlatformStand = true
-			if not flightLv then
-				local att = Instance.new("Attachment")
-				att.Parent = root
-				local lv = Instance.new("LinearVelocity")
-				lv.Attachment0, lv.MaxForce, lv.RelativeTo = att, 1e7, Enum.ActuatorRelativeTo.World
-				lv.Parent = root
-				flightLv = lv
-			end
-			local slow = if laserOn then D.Laser.MoveMult else 1
-			local move = hum.MoveDirection * D.Flight.Speed * slow
-			local up = actions.DoomAscend:GetState() or hum.Jump -- hum.Jump = the touch jump button
-			local vy = (if up then D.Flight.Vertical else 0) - (if actions.DoomDescend:GetState() then D.Flight.Vertical else 0)
-			if root.Position.Y >= D.Flight.Ceiling and vy > 0 then vy = 0 end -- invisible ceiling
-			flightVel = flightVel:Lerp(Vector3.new(move.X, vy * slow, move.Z), 1 - math.exp(-D.Flight.Accel * dt)) -- smooth accel/decel
-			if flightLv then flightLv.VectorVelocity = flightVel end
-			if not laserOn and move.Magnitude > 1 then root.CFrame = CFrame.lookAt(root.Position, root.Position + Vector3.new(move.X, 0, move.Z)) end
-		elseif flightLv then
-			stopFlight(hum)
+			flyer:step(root, hum, dt, { speed = D.Flight.Speed, vertical = D.Flight.Vertical, ceiling = D.Flight.Ceiling, accel = D.Flight.Accel,
+				slow = (if laserOn then D.Laser.MoveMult else 1) * Status.speedMult(ch), up = actions.DoomAscend:GetState(), down = actions.DoomDescend:GetState(), face = not laserOn })
+		else
+			flyer:stop(hum)
 		end
 
 		-- smash-through: soften collision of voxels around/ahead of Doom while Overdrive/Flight
@@ -202,7 +177,7 @@ function DoomController.Start()
 		-- steer the Laser while it is on
 		if laserOn and aimAcc >= 0.06 then
 			aimAcc = 0
-			local d = Aim.dir(ch, root)
+			local d = Aim.dir(ch, root, 1.5 * ch:GetScale())
 			if d then NetWorkEvents.Doom.Aim:FireServer(d) end
 		end
 

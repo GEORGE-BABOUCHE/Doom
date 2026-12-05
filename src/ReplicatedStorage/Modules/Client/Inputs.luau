@@ -16,7 +16,11 @@ local SOLDIER: { [string]: Def } = {
 	Fire = { kb = K.MouseLeftButton, pad = K.ButtonR2, label = "FIRE" }, -- hold
 	Reload = { kb = K.R, pad = K.ButtonX, label = "RELOAD" },
 	Slide = { kb = K.C, pad = K.ButtonB, label = "SLIDE" }, -- HOLD, release to stop
+	Sprint = { kb = K.LeftShift, pad = K.ButtonR3, label = "SPRINT" }, -- HOLD, no stamina
 	Throw = { kb = K.Q, pad = K.ButtonR1, label = "GRENADE" },
+	Revive = { kb = K.F, pad = K.ButtonY, label = "REVIVE" }, -- HOLD near a downed teammate
+	Medkit = { kb = K.H, pad = K.DPadDown, label = "MEDKIT" }, -- HOLD (3.5 s)
+	Bandage = { kb = K.B, pad = K.DPadRight, label = "BANDAGE" }, -- HOLD (2 s)
 }
 local DOOM: { [string]: Def } = {
 	Punch = { kb = K.MouseLeftButton, pad = K.ButtonR2, label = "PUNCH" }, -- hold
@@ -30,7 +34,21 @@ local DOOM: { [string]: Def } = {
 	Ascend = { kb = K.Space, pad = K.ButtonA, label = "UP" }, -- flight altitude (touch uses the normal jump button)
 	Descend = { kb = K.LeftControl, pad = K.ButtonB, label = "DOWN" },
 }
-Inputs.Soldier, Inputs.Doom = SOLDIER, DOOM
+local BOT: { [string]: Def } = { -- Doombot (eliminated player, GDD 10); hover = double-tap jump
+	Shoot = { kb = K.MouseLeftButton, pad = K.ButtonR2, label = "SHOOT" }, -- HOLD to keep firing (server cooldown per shot)
+	Dash = { kb = K.LeftShift, pad = K.ButtonB, label = "DASH" },
+	XRay = { kb = K.Z, pad = K.DPadUp, label = "X-RAY" },
+	Heal = { kb = K.E, pad = K.ButtonX, label = "HEAL" }, -- HOLD (4 s channel)
+}
+local HERO: { [string]: Def } = { -- picked heroes REPLACE the Soldier kit (no rifle, grenade, slide, sprint, medical): M1 + 4 abilities + ultimate
+	Attack = { kb = K.MouseLeftButton, pad = K.ButtonR2, label = "ATK" }, -- M1, HOLD to repeat
+	Ab1 = { kb = K.One, pad = K.ButtonL1, label = "1" }, -- HOLD for Block
+	Ab2 = { kb = K.Two, pad = K.ButtonL2, label = "2" },
+	Ab3 = { kb = K.Three, pad = K.DPadLeft, label = "3" },
+	Ab4 = { kb = K.Four, pad = K.DPadUp, label = "4" },
+	Ult = { kb = K.V, pad = K.ButtonL3, label = "ULT" },
+}
+Inputs.Soldier, Inputs.Doom, Inputs.Bot, Inputs.Hero = SOLDIER, DOOM, BOT, HERO
 Inputs.TouchSkip = { DoomAscend = true } -- no extra touch button: the default jump button ascends
 
 local function context(name: string, map: { [string]: Def }, parent: Instance, actions: Actions): InputContext
@@ -65,12 +83,17 @@ function Inputs.Start(): Actions
 	local actions: Actions = {}
 	local soldier = context("Soldier", SOLDIER, player, actions)
 	local doom = context("Doom", DOOM, player, actions)
+	local bot = context("Bot", BOT, player, actions)
+	local hero = context("Hero", HERO, player, actions)
 	local function refresh()
 		local role = player:GetAttribute("Role")
-		soldier.Enabled = role ~= "Doom"
+		soldier.Enabled = role ~= "Doom" and role ~= "Doombot" and player:GetAttribute("HeroPick") == nil
 		doom.Enabled = role == "Doom"
+		bot.Enabled = role == "Doombot"
+		hero.Enabled = role == "Soldier" and player:GetAttribute("HeroPick") ~= nil
 	end
 	player:GetAttributeChangedSignal("Role"):Connect(refresh)
+	player:GetAttributeChangedSignal("HeroPick"):Connect(refresh)
 	refresh()
 	built = actions
 	return actions

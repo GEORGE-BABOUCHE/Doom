@@ -38,7 +38,7 @@ Each phase ends with: tested in Studio (use the admin panel for solo), notes upd
 
 ## Phase 4 — Heroes (GDD priority 4)
 1. Hero selection at intermission; hero cap table by player count (1 hero per ~3 survivors); slot caps (Captain 2, others 1); duplicates allowed; non-stacking auras and stun guardrails.
-2. Build heroes one at a time, simplest first: **Captain America**, then **Spider-Man**, **Hulk**, **Thor**, **Iron Man** (each: 1 passive, 4 abilities, 1 ultimate, single life). Use internal codenames/placeholder art until the IP question is settled.
+2. Build heroes one at a time, simplest first: **Captain America**, then **Spider-Man**, **Hulk**, **Thor**, **Iron Man** (each: 1 passive, 4 abilities, 1 ultimate, single life). User decision 2026-12-04: real names kept (display strings in Config.Heroes).
 3. **Doom scaling** by hero count (+15/30/45% HP, shield, fuel regen, Overload gain, stun immunity).
 4. **Ragdoll and launch** table (durations and knockback by source), perimeter launch for instant elimination.
 *Done when:* all five heroes are playable and the 3/4/5-hero Doom scaling works.

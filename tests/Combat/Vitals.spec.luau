@@ -40,3 +40,20 @@ local i = V.new(100); assert(V.speedMult(i, cfg) == 1 and V.spreadMult(i, cfg) =
 V.injure(i, "Leg"); V.injure(i, "Arm")
 assert(V.speedMult(i, cfg) == 0.6 and V.slideCooldownMult(i, cfg) == 1.5 and V.spreadMult(i, cfg) == 2 and V.reloadMult(i, cfg) == 1.5)
 print("Vitals OK")
+-- downed: 0 hp downs a survivor (once), bleed-out kills once, any hit finishes, revive brings them back
+do
+	local d = V.new(100)
+	local _, _, _, died, downedNow = V.damage(d, 500, true, 25)
+	assert(downedNow and not died and d.downed and not d.dead and d.hp == 0, "downed instead of dead")
+	V.startBleed(d, cfg, "Severe"); assert(d.bleed == nil, "no bleed while downed")
+	for _ = 1, 100 do V.tick(d, cfg, 0.2) end -- 20 s
+	assert(d.downed and not d.dead, "still downed before bleed-out")
+	local kills = 0
+	for _ = 1, 100 do if V.tick(d, cfg, 0.2) then kills += 1 end end
+	assert(kills == 1 and d.dead and not d.downed, "bleed-out kills exactly once")
+	local r = V.new(100); V.damage(r, 500, true, 25)
+	assert(V.revive(r, 30) and r.hp == 30 and not r.downed and not V.revive(r, 30), "revive once")
+	local f = V.new(100); V.damage(f, 500, true, 25)
+	local _, _, _, fd = V.damage(f, 1, true, 25); assert(fd and f.dead, "a hit on a downed target kills")
+	local doom = V.new(100); local _, _, _, dd, dn = V.damage(doom, 500, false); assert(dd and not dn and doom.dead, "non-heroes just die")
+end

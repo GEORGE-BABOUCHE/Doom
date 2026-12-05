@@ -86,7 +86,8 @@ function BotService.Start()
 		if i then table.remove(dummies, i); Debris:AddItem(model, 3) end
 	end)
 	task.spawn(function()
-		template = Players:CreateHumanoidModelFromDescription(Instance.new("HumanoidDescription"), Enum.HumanoidRigType.R15)
+		template = Players:CreateHumanoidModelFromDescription(Instance.new("HumanoidDescription"), Enum.HumanoidRigType.R6)
+		;(template :: Model).PrimaryPart = (template :: Model):FindFirstChild("HumanoidRootPart") :: BasePart -- R6 models come with the Head as pivot; PivotTo/ScaleTo must work from the root like a real character
 	end)
 end
 

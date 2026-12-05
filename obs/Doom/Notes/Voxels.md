@@ -5,3 +5,12 @@
 - Doom smashes voxels while in Overdrive/Flight (server `damageSphere` ahead of him); his client turns CanCollide off on nearby voxels so he does not stop on walls the server has not removed yet.
 - `Config.Voxel.TestCastle = true` spawns the cube arena (`TestCastle.luau`: ring wall, pillars, statues, cover, tower; ~850 voxels). Baseplate = indestructible bedrock.
 - Still missing vs GDD: octree subdivision, greedy meshing, part pooling, fixed-step physics, mobile benchmark, real map, structural collapse, rebuild.
+
+## Runtime voxelization with VoxDestruct (2026-12-04)
+- `VoxelService` does not pre-split the map. Tagged `Destructible` Parts stay whole in `workspace.Voxels`; `damageSphere(pos, r, dmg)` carves a sphere with `ServerScriptService/Modules/VoxManager` (VoxDestruct by @LxckyDev, vendored from the user's Studio copy: octree sphere subtraction + greedy merge). Changes are marked PROJECT: target folder (only carves parts inside Voxels), Core attribute kept on pieces, returns hit count, 400-part cache, octree splits only axes longer than min size (no slivers on thin walls).
+- No per-voxel HP any more: carve radius = r * min(1, dmg / `Config.Voxel.WallHp`). `Config.Voxel.Size` = 4 (user asked for fewer voxels per destruction; 2 gave 66 parts on a tower hit, 4 gives 20). Core fires when remaining core volume < 0.1%.
+- Debris = chunks cut from the carved-away octree blocks (`Voxelizer/Debris.luau`): one chunk per removed block at 0.45x its size (max side 2), shuffled, capped at 16 per hit, 2.5 s life. Cheaper than the destruction itself. Verified: r3 hit = 8 chunks, vol 6, max 0.9; r12 hit = 16 chunks, vol 22, max 2.0. `VoxelRenderer` is only the dev G-key blast.
+- Debris launch uses `ApplyImpulse` (mass-scaled, `IMPULSE` 34 studs/s at the blast centre, fading to 40% at the edge, heavier chunks slower) with the direction pushed along the wall's thin axis so chunks leave the face instead of hitting the remaining wall. Verified: 23 of 28 chunks moving outward 0.4 s after an r10 hit.
+- Perf (Studio, size 2): wall hit r12 ~31 ms first call (cache warm-up) then single digits; Overload blast on the tower ~5 ms. Verified: Blast (E), Overdrive through the back wall.
+- Only plain `Part` works (MeshParts/Unions are skipped with a warning). Delete the user's original `ServerScriptService.VoxManager` import (the synced copy is under Modules).
+- Still missing vs GDD: part-cache reuse for debris, structural collapse, rebuild, mobile benchmark.
