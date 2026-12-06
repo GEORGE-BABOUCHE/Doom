@@ -7,7 +7,9 @@ local PathfindingService = game:GetService("PathfindingService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Modules.Shared.Config)
+local MapPoint = require(ReplicatedStorage.Modules.Shared.MapPoint)
 local CombatService = require(script.Parent.CombatService)
+local Costumes = require(game:GetService("ServerScriptService").Modules.Costumes)
 local SpawnScheduler = require(script.SpawnScheduler)
 
 local C = Config.Doombot
@@ -48,11 +50,8 @@ function DoombotService.clear()
 	for _, b in table.clone(bots) do remove(b); b.model:Destroy() end
 end
 
-local function spawnPoint(): Vector3
-	local pts = CollectionService:GetTagged("DoombotSpawn")
-	local p = pts[math.random(1, math.max(1, #pts))]
-	return if p and p:IsA("BasePart") then p.Position + Vector3.new(0, 3, 0) else C.FallbackSpawn
-end
+-- A random hatch: any Part or Model tagged "DoomHatches" (per map, placed in Studio), see Shared/MapPoint.
+function DoombotService.hatch(): Vector3 return MapPoint("DoomHatches", C.FallbackSpawn) end
 
 local function spawnBot()
 	if not template then return end
@@ -61,12 +60,13 @@ local function spawnBot()
 	local hum = m:FindFirstChildOfClass("Humanoid") :: Humanoid
 	local root = m:FindFirstChild("HumanoidRootPart") :: BasePart
 	hum.WalkSpeed = C.WalkSpeed
-	for _, d in m:GetDescendants() do if d:IsA("BasePart") then d.Color = C.Color end end -- placeholder look: red
+	Costumes.apply(m, "Doombot")
 	hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
-	m:PivotTo(CFrame.new(spawnPoint()))
+	m:PivotTo(CFrame.new(DoombotService.hatch()))
 	m.Parent = folder
 	root:SetNetworkOwner(nil) -- server simulates bots: no client can cheat their physics
 	CombatService.register(m, C.Hp, "Bot")
+	CollectionService:AddTag(m, "BotUnit") -- clients animate tagged bodies (CharacterAnim), like player Doombots (ConversionService)
 	local b: Bot = { model = m, hum = hum, root = root, nextThink = 0, lastAttack = 0, waypoints = nil, wp = 1, pathAt = 0, pathing = false }
 	table.insert(bots, b)
 	byModel[m] = b
@@ -168,7 +168,7 @@ function DoombotService.Tick(_, dt: number)
 		cursor += 1
 		if not b.model.Parent or b.root.Position.Y < Config.Voxel.VoidY then
 			remove(b); b.model:Destroy() -- void/cleanup: silent, no kill event
-		elseif now >= b.nextThink then
+		elseif now >= b.nextThink and not CombatService.isRagdolled(b.model) then -- launched: no walking or hitting until it gets up
 			b.nextThink = now + 1 / C.ThinkHz
 			local ok, err = pcall(think, b, now)
 			if not ok then warn("[Doombot]", err) end

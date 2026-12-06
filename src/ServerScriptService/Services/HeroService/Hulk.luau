@@ -79,6 +79,7 @@ local function smash(ctx, aim: Vector3)
 	ring.Shape, ring.Anchored, ring.CanCollide, ring.CanQuery, ring.CanTouch = Enum.PartType.Cylinder, true, false, false, false
 	ring.Material, ring.Color, ring.Transparency = Enum.Material.Neon, Color3.fromRGB(110, 220, 90), 0.3
 	ring.Size, ring.CFrame = Vector3.new(0.4, 2, 2), CFrame.new(pos) * CFrame.Angles(0, 0, math.rad(90))
+	ring:SetAttribute("Fx", "Dust")
 	ring.Parent = workspace
 	TweenService:Create(ring, TweenInfo.new(0.35), { Size = Vector3.new(0.4, H.Smash.Radius * 2, H.Smash.Radius * 2), Transparency = 1 }):Play()
 	Debris:AddItem(ring, 0.4)
@@ -118,6 +119,7 @@ local function landing(ctx, p: number)
 	local gen, seen = ctx.st.gen, {} :: { [Model]: boolean }
 	local e = Instance.new("Explosion") -- visual only
 	e.Position, e.BlastRadius, e.BlastPressure, e.DestroyJointRadiusPercent = pos, R * 0.6, 0, 0
+	e.Visible = false; e:SetAttribute("Fx", "Boom"); e:SetAttribute("FxColor", Color3.fromRGB(120, 235, 90)) -- cartoon blast on clients (Vfx)
 	e.Parent = workspace
 	local ball = Instance.new("Part") -- the spreading shock sphere (visual)
 	ball.Shape, ball.Anchored, ball.CanCollide, ball.CanQuery, ball.CanTouch, ball.Material, ball.Color, ball.Transparency = Enum.PartType.Ball, true, false, false, false, Enum.Material.ForceField, Color3.fromRGB(110, 230, 90), 0.4
@@ -135,6 +137,7 @@ local function landing(ctx, p: number)
 					seen[m] = true
 					hit(ctx, m, dmg)
 					if p > 0.5 and CombatService.getTeam(m) == "Doom" then CombatService.slow(m, H.Smash.Slow, H.Smash.SlowSeconds) end
+					if p > 0.5 and CombatService.getTeam(m) == "Bot" then CombatService.launch(m, pos, Config.Launch.Leap) end
 					if p > 0.85 and CombatService.getTeam(m) == "Doom" and DoomService.interrupt(m) then CombatService.stagger(m, H.Clap.StaggerSeconds) end
 				end
 			end
@@ -169,6 +172,7 @@ local function clap(ctx, aim: Vector3)
 	local wave = Instance.new("Part") -- the clap's wave (visual)
 	wave.Anchored, wave.CanCollide, wave.CanQuery, wave.CanTouch, wave.Material = true, false, false, false, Enum.Material.ForceField
 	wave.Size, wave.CFrame, wave.Color, wave.Transparency = Vector3.new(H.Clap.Width, 6, 1), cf * CFrame.new(0, 0, H.Clap.Range / 2), Color3.fromRGB(150, 255, 150), 0.3
+	wave:SetAttribute("Fx", "Dust")
 	wave.Parent = workspace
 	TweenService:Create(wave, TweenInfo.new(0.3), { CFrame = cf * CFrame.new(0, 0, -H.Clap.Range / 2 - 1), Transparency = 1 }):Play()
 	Debris:AddItem(wave, 0.35)
@@ -197,6 +201,7 @@ local function boulder(ctx, aim: Vector3, hold: boolean)
 	local rock = Instance.new("Part")
 	rock.Shape, rock.Size, rock.Anchored, rock.CanCollide, rock.CanQuery, rock.CanTouch = Enum.PartType.Ball, Vector3.one * radius * 2, true, false, false, false
 	rock.Material, rock.Color, rock.Position = Enum.Material.Slate, Color3.fromRGB(110, 105, 100), origin
+	rock:SetAttribute("Fx", "Boulder")
 	rock.Parent = workspace
 	local secs = math.max((landing - origin).Magnitude / H.Boulder.Speed, 0.05)
 	TweenService:Create(rock, TweenInfo.new(secs, Enum.EasingStyle.Linear), { Position = landing }):Play()

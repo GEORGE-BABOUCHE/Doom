@@ -4,39 +4,24 @@
     "type": "split",
     "children": [
       {
-        "id": "35c02aba9a64fb04",
+        "id": "017e12054c3777d1",
         "type": "tabs",
         "children": [
           {
-            "id": "404b0994d303c200",
+            "id": "4c784b4a6d91821d",
             "type": "leaf",
             "state": {
               "type": "markdown",
               "state": {
-                "file": "Plans/02-STEP-combat.md",
+                "file": "Plans/08g-ui-penpot.md",
                 "mode": "source",
                 "source": false
               },
               "icon": "lucide-file",
-              "title": "02-STEP-combat"
-            }
-          },
-          {
-            "id": "a35579b3019725fb",
-            "type": "leaf",
-            "state": {
-              "type": "markdown",
-              "state": {
-                "file": "Plans/02-STEP-combat.md",
-                "mode": "source",
-                "source": false
-              },
-              "icon": "lucide-file",
-              "title": "02-STEP-combat"
+              "title": "08g-ui-penpot"
             }
           }
-        ],
-        "currentTab": 1
+        ]
       }
     ],
     "direction": "vertical"
@@ -203,43 +188,49 @@
       "bases:Create new base": false
     }
   },
-  "active": "a35579b3019725fb",
+  "active": "4c784b4a6d91821d",
   "lastOpenFiles": [
+    "CURRENT-TASK.md",
+    "CURRENT-TASK.md.tmp.11804.22ed9e1ff32e",
+    "Notes/Textures.md",
+    "SESSION-LOG.md",
+    "Plans/Phase3-Medical-Conversion.md",
+    "Notes/Networking.md",
+    "Map/dooms_castle_map_concept_images.md",
+    "sedwxK1tt",
+    "Notes/Economy.md",
+    "Notes/sedosG0rr",
+    "sedAWgwro",
+    "sedQFnjIs",
+    "Notes/Map.md",
+    "Map/References/06_survivor_spawn_gatehouse_stone_bridge.png",
+    "Map/References/05_zone4_catacomb_tunnels_underpass.png",
+    "Map/References/04_zone3_ramparts_watchtowers_cliffside_angle.png",
+    "Map/References/03_zone2_great_hall_throne_room_doom_spawn.png",
+    "Map/References/02_zone1_central_courtyard_ground_angle.png",
+    "Map/References/01_dooms_castle_aerial_overview.png",
+    "GDD/Complete GDD.md",
+    "Map/References",
+    "Map/New folder",
+    "Map",
+    "New folder",
+    "GDD/Complete GDD - Copy.md",
+    "Notes/Studio-testing.md",
+    "Plans/02-STEP-combat.md",
     "GDD-Notes/sedA7gZal",
-    "sedTjhrLX",
-    "sedHnXatH",
     "Notes/Inputs.md",
-    "GDD-Notes/sedYYwtsn",
     "GDD-Notes/Decisions.md",
     "Plans/03-STEP-voxel-destruction.md",
     "Plans/05-STEP-round-flow.md",
     "GDD-Notes/Heroes.md",
     "GDD-Notes/Destruction-Map.md",
     "GDD-Notes/Delta-vs-build.md",
-    "GDD/Complete GDD.md",
     "00-Index.md",
     "GDD-Notes/Open-Decisions.md",
     "GDD-Notes/Tech-Rules.md",
     "GDD-Notes/FTUE.md",
     "GDD-Notes/Economy-LiveOps.md",
     "GDD-Notes/Match-Roles.md",
-    "GDD-Notes/Doombots.md",
-    "GDD-Notes/Doom.md",
-    "GDD-Notes/Soldier-Medical.md",
-    "GDD-Notes/00-Index.md",
-    "GDD-Notes",
-    "GDD/DOOMSDAY-PROTOCOL-GDD.md",
-    "Plans/02-STEP-combat.md",
-    "Plans/01-STEP-architecture.md",
-    "Plans/00-MASTER-PLAN.md",
-    "Plans/MVP.md",
-    "sedw3R6O0",
-    "Plans/07-STEP-polish.md",
-    "HOW-IT-WORKS.md",
-    "sed9YwQCw",
-    "Notes/sedQXTc98",
-    "Log",
-    "Notes",
-    "Plans/sedmBokty"
+    "GDD-Notes/Doombots.md"
   ]
 }

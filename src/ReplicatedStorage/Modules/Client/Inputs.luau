@@ -39,6 +39,7 @@ local BOT: { [string]: Def } = { -- Doombot (eliminated player, GDD 10); hover =
 	Dash = { kb = K.LeftShift, pad = K.ButtonB, label = "DASH" },
 	XRay = { kb = K.Z, pad = K.DPadUp, label = "X-RAY" },
 	Heal = { kb = K.E, pad = K.ButtonX, label = "HEAL" }, -- HOLD (4 s channel)
+	Down = { kb = K.LeftControl, pad = K.ButtonL1, label = "DOWN" }, -- hover low (hold jump = hover high, any device)
 }
 local HERO: { [string]: Def } = { -- picked heroes REPLACE the Soldier kit (no rifle, grenade, slide, sprint, medical): M1 + 4 abilities + ultimate
 	Attack = { kb = K.MouseLeftButton, pad = K.ButtonR2, label = "ATK" }, -- M1, HOLD to repeat
@@ -47,6 +48,7 @@ local HERO: { [string]: Def } = { -- picked heroes REPLACE the Soldier kit (no r
 	Ab3 = { kb = K.Three, pad = K.DPadLeft, label = "3" },
 	Ab4 = { kb = K.Four, pad = K.DPadUp, label = "4" },
 	Ult = { kb = K.V, pad = K.ButtonL3, label = "ULT" },
+	Down = { kb = K.LeftControl, pad = K.ButtonB, label = "DOWN" }, -- Iron Man flight descent (ascend = hold jump, any device)
 }
 Inputs.Soldier, Inputs.Doom, Inputs.Bot, Inputs.Hero = SOLDIER, DOOM, BOT, HERO
 Inputs.TouchSkip = { DoomAscend = true } -- no extra touch button: the default jump button ascends
@@ -87,7 +89,7 @@ function Inputs.Start(): Actions
 	local hero = context("Hero", HERO, player, actions)
 	local function refresh()
 		local role = player:GetAttribute("Role")
-		soldier.Enabled = role ~= "Doom" and role ~= "Doombot" and player:GetAttribute("HeroPick") == nil
+		soldier.Enabled = role == "Soldier" and player:GetAttribute("HeroPick") == nil -- the lobby (no role / "Lobby") has no kit
 		doom.Enabled = role == "Doom"
 		bot.Enabled = role == "Doombot"
 		hero.Enabled = role == "Soldier" and player:GetAttribute("HeroPick") ~= nil

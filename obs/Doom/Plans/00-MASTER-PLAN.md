@@ -66,5 +66,5 @@ Doom HP by playtest (Config placeholder) · dead players cannot be revived (down
 - [~] 0 foundations: admin panel built + used (done); config holds GDD numbers (done); NetWrapper / ServiceRegistry / Trove / Shake deliberately skipped (do not change feel); old Notes rewritten (done)
 - [x] 1 core combat (soldier kit, punch/Laser/Blast, flat damage, tiered bleed, arm/leg injuries) — verified solo
 - [~] 2 Doom identity: fuel, Overdrive, Flight (double-tap jump), Shield, Chains (stun), X-ray, Overload built and verified solo. STILL TODO: octree subdivision, greedy meshing, part pooling, fixed-step physics, mobile benchmark, network-simulator test, chain/stun and wall pass-through with a real 2nd player
-- [ ] 3 medical + conversion · [ ] 4 heroes · [ ] 5 map · [ ] 6 match flow + economy · [ ] 7 onboarding + live-ops · [ ] 8 polish
+- [x] 3 medical + conversion · [x] 4 heroes (incl. ragdoll/launch 2026-12-05) · [ ] 5 map · [ ] 6 match flow + economy · [ ] 7 onboarding + live-ops · [ ] 8 polish
 - Cross-cutting done: Input Action System with keyboard/gamepad/touch ([[Inputs]]), Feel pass (FOV, shake, hit marker, damage flash), touch buttons.

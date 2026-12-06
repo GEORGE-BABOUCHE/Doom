@@ -16,6 +16,9 @@ local K = Config.Doombot
 local DoombotKitService = {}
 type St = { cd: { [string]: number }, healTarget: Model?, healStart: number, healed: number }
 local states: { [Model]: St } = {}
+local repairedHandlers: { (Model) -> () } = {}
+-- (bot) when a repair channel runs to its end (payouts)
+function DoombotKitService.onRepaired(fn: (Model) -> ()) table.insert(repairedHandlers, fn) end
 
 local function now(): number return os.clock() end
 local function st(m: Model): St
@@ -32,7 +35,7 @@ local function botOf(p: Player): (Model?, BasePart?, St?)
 	local ch = p.Character
 	local root = ch and ch:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if not (ch and root) or p:GetAttribute("Role") ~= "Doombot" or workspace:GetAttribute("Phase") ~= "Combat" then return nil end
-	if not CombatService.isAlive(ch) or CombatService.getTeam(ch) ~= "Bot" then return nil end
+	if not CombatService.isAlive(ch) or CombatService.getTeam(ch) ~= "Bot" or CombatService.isRagdolled(ch) then return nil end
 	return ch, root, st(ch)
 end
 
@@ -53,10 +56,10 @@ local function shoot(p: Player, aim: Vector3)
 	params.FilterType, params.FilterDescendantsInstances = Enum.RaycastFilterType.Exclude, { ch }
 	local hit = EasyCast:rayCast(origin, aim * K.Gun.Range, { params = params })
 	local to = if hit then hit.Position else origin + aim * K.Gun.Range
-	local tracer = Instance.new("Part") -- a brief red tracer so everyone sees the shot
+	local tracer = Instance.new("Part") -- a brief green tracer (Doom's colour) so everyone sees the shot
 	local len = (to - origin).Magnitude
 	tracer.Anchored, tracer.CanCollide, tracer.CanQuery, tracer.CanTouch, tracer.CastShadow = true, false, false, false, false
-	tracer.Material, tracer.Color, tracer.Size = Enum.Material.Neon, Color3.fromRGB(255, 70, 70), Vector3.new(0.12, 0.12, len)
+	tracer.Material, tracer.Color, tracer.Size = Enum.Material.Neon, Color3.fromRGB(90, 255, 130), Vector3.new(0.12, 0.12, len)
 	tracer.CFrame = CFrame.lookAt(origin, to) * CFrame.new(0, 0, -len / 2)
 	tracer.Parent = workspace
 	Debris:AddItem(tracer, 0.06)
@@ -159,7 +162,10 @@ function DoombotKitService.Tick(_, dt: number)
 			end
 			local prog = (t - s.healStart) / K.Heal.Seconds
 			m:SetAttribute("HealProgress", math.min(prog, 1))
-			if prog >= 1 then stopHeal(m, s) end
+			if prog >= 1 then
+				for _, fn in repairedHandlers do task.spawn(fn, m) end
+				stopHeal(m, s)
+			end
 		end
 	end
 end

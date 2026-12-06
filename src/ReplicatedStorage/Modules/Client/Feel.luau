@@ -69,12 +69,11 @@ function Feel.Start()
 		fov += (BASE_FOV + add - fov) * (1 - math.exp(-F.FovLerp * dt))
 		cam.FieldOfView = fov
 
-		-- damage taken: flash + shake
+		-- damage taken: shake (the red flash is HitFx's screen-edge vignette now; this full-screen frame stays clear)
 		local hp = ch and ch:GetAttribute("Hp")
 		if typeof(hp) == "number" then
 			if lastHp and hp < lastHp - 0.5 then
 				local lost = lastHp - hp
-				flashAlpha = math.max(flashAlpha, math.clamp(lost / 60, 0.12, 0.5))
 				shake = math.max(shake, F.ShakeHurt * math.clamp(lost / 30, 0.3, 1))
 			end
 			lastHp = hp

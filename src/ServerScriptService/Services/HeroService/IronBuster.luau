@@ -30,10 +30,12 @@ end
 local function explode(ctx, at: Vector3, radius: number, dmg: number, carve: number, carveDmg: number, stagger: number?)
 	local e = Instance.new("Explosion") -- visual only
 	e.Position, e.BlastRadius, e.BlastPressure, e.DestroyJointRadiusPercent = at, radius, 0, 0
+	e.Visible = false; e:SetAttribute("Fx", "Boom"); e:SetAttribute("FxColor", Color3.fromRGB(255, 170, 70)) -- cartoon blast on clients (Vfx)
 	e.Parent = workspace
 	VoxelService.damageSphere(at, carve, carveDmg, ctx.ch)
 	for _, m in EasyCast.modelsOf(EasyCast:overlapSphere(at, radius, { overlap = EasyCast.overlapParams(nil, { ctx.ch }) }), ctx.enemy) do
 		CombatService.damage(m, dmg, ctx.player or ctx.ch)
+		CombatService.launch(m, at, Config.Launch.Explosion)
 		if stagger and CombatService.getTeam(m) == "Doom" and DoomService.interrupt(m) then CombatService.stagger(m, stagger) end
 		ctx.hitMark()
 	end

@@ -10,13 +10,13 @@ local AdminPanel = {}
 
 local SECTIONS: { { string | { { string } } } } = {
 	{ "Round", { { "Lobby", "phase", "Lobby" }, { "Prep", "phase", "Prep" }, { "Combat", "phase", "Combat" }, { "Resolution", "phase", "Resolution" },
-		{ "Survivors win", "win", "Survivors" }, { "Doom wins", "win", "Doom" }, { "Draw", "win", "Draw" }, { "Fast rounds (toggle)", "fast", "" }, { "Round cannot end (toggle)", "noend", "" } } },
+		{ "Survivors win", "win", "Survivors" }, { "Doom wins", "win", "Doom" }, { "Draw", "win", "Draw" }, { "Fast rounds (toggle)", "fast", "" }, { "Round cannot end (toggle)", "noend", "" }, { "Run first-time tutorial", "tutorial", "" } } },
 	{ "Role", { { "Be Soldier", "role", "Soldier" }, { "Be Doom", "role", "Doom" } } },
 	{ "Health", { { "Full heal", "heal", "" }, { "HP = 10", "hp", "10" }, { "Kill me", "kill", "" }, { "God mode (toggle)", "god", "" },
 		{ "Light bleed", "bleed", "Light" }, { "Moderate bleed", "bleed", "Moderate" }, { "Severe bleed", "bleed", "Severe" }, { "Stop bleeding", "treat", "" },
-		{ "Injure arm", "injure", "Arm" }, { "Injure leg", "injure", "Leg" }, { "Refill ammo + grenades", "ammo", "" } } },
-	{ "Opponents", { { "Spawn 3 AI soldiers", "ai", "3" }, { "Spawn dummy Doom", "dummy", "" }, { "Clear test bots", "clearbots", "" } } },
-	{ "World", { { "Show hitboxes + rays (toggle)", "hitboxes", "" }, { "Reset castle", "voxels", "" }, { "Doom: full fuel+Overload, no cooldowns", "cooldowns", "" }, { "TP center", "tp", "center" }, { "TP survivor spawn", "tp", "survivor" }, { "TP Doom spawn", "tp", "doom" } } },
+		{ "Injure arm", "injure", "Arm" }, { "Injure leg", "injure", "Leg" }, { "Refill ammo + grenades", "ammo", "" }, { "+5000 Cash", "cash", "5000" } } },
+	{ "Opponents", { { "Spawn 3 AI soldiers", "ai", "3" }, { "Spawn dummy Doom", "dummy", "" }, { "Spawn 3 Doombots", "doombots", "3" }, { "Clear test bots", "clearbots", "" } } },
+	{ "World", { { "Show hitboxes + rays (toggle)", "hitboxes", "" }, { "Reset castle", "voxels", "" }, { "Doom: full fuel+Overload, no cooldowns", "cooldowns", "" }, { "TP center", "tp", "center" }, { "TP survivor spawn", "tp", "survivor" }, { "TP Doom spawn", "tp", "doom" }, { "TP lobby", "tp", "lobby" } } },
 }
 
 function AdminPanel.Start()
@@ -24,11 +24,11 @@ function AdminPanel.Start()
 	local gui = Instance.new("ScreenGui")
 	gui.Name, gui.ResetOnSpawn = "AdminPanel", false
 	local toggle = Instance.new("TextButton")
-	toggle.Size, toggle.Position, toggle.Text = UDim2.fromOffset(70, 26), UDim2.new(0, 8, 0.5, -13), "ADMIN"
+	toggle.Size, toggle.Position, toggle.Text = UDim2.fromOffset(70, 26), UDim2.new(0, 8, 0, 8), "ADMIN" -- top-left corner, clear of the lobby shop
 	toggle.BackgroundColor3, toggle.TextColor3 = Color3.fromRGB(120, 30, 30), Color3.new(1, 1, 1)
 	toggle.Parent = gui
 	local panel = Instance.new("ScrollingFrame")
-	panel.Size, panel.Position, panel.Visible = UDim2.fromOffset(220, 420), UDim2.new(0, 8, 0.5, 20), false
+	panel.Size, panel.Position, panel.Visible = UDim2.fromOffset(220, 420), UDim2.new(0, 8, 0, 40), false
 	panel.BackgroundColor3, panel.BackgroundTransparency, panel.CanvasSize = Color3.new(0, 0, 0), 0.3, UDim2.new()
 	panel.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	panel.Parent = gui

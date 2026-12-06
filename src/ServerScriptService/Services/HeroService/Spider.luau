@@ -94,6 +94,7 @@ local function bomb(ctx, aim: Vector3)
 	local blob = Instance.new("Part")
 	blob.Shape, blob.Size, blob.Anchored, blob.CanCollide, blob.CanQuery, blob.CanTouch = Enum.PartType.Ball, Vector3.one * S.Bomb.Radius * 2, true, false, false, false
 	blob.Material, blob.Color, blob.Transparency, blob.Position = Enum.Material.ForceField, WHITE, 0.4, at
+	blob:SetAttribute("Fx", "Web")
 	blob.Parent = workspace
 	game:GetService("Debris"):AddItem(blob, 1.2)
 	for _, m in EasyCast.modelsOf(EasyCast:overlapSphere(at, S.Bomb.Radius, { overlap = EasyCast.overlapParams(nil, { ctx.ch }) }), ctx.enemy) do

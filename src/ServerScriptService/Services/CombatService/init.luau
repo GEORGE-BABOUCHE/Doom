@@ -2,6 +2,8 @@
 -- Server-only health: registry, flat damage (shield first), tiered bleed, limb injuries, Died signal.
 -- Weapons live in SoldierService / DoomService; they only call damage() / applyRadial() here.
 -- Replicates to clients via model attributes: Team, Hp, MaxHp, Shield, ShieldMax, Bleed.
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Modules.Shared.Config)
 local CollectionService = game:GetService("CollectionService")
@@ -20,6 +22,7 @@ local ccState: { [Model]: { ccUntil: number, immuneUntil: number } } = {}
 local hitAt: { [Model]: number } = {} -- last time damage() actually hurt a model (heals/revives are interrupted by it; bleed does not count)
 local diedHandlers: { (Model, any) -> () } = {}
 local shieldHandlers: { (Model) -> () } = {}
+local damagedHandlers: { (Model, number, any) -> () } = {}
 
 -- Distance from a point to the nearest surface of the model's bounding box (so big targets like Doom are not measured from the centre).
 local function distanceTo(model: Model, pos: Vector3): number
@@ -32,6 +35,8 @@ end
 
 function CombatService.onDied(fn: (Model, any) -> ()) table.insert(diedHandlers, fn) end
 function CombatService.onShieldBroken(fn: (Model) -> ()) table.insert(shieldHandlers, fn) end
+-- (model, damage actually removed = hp + shield, source) after every hit that landed (payouts, stats)
+function CombatService.onDamaged(fn: (Model, number, any) -> ()) table.insert(damagedHandlers, fn) end
 
 local function sync(model: Model, s: Vitals.State)
 	model:SetAttribute("Hp", s.hp)
@@ -62,11 +67,69 @@ function CombatService.register(model: Model, maxHp: number, team: string, speed
 	if first then model.Destroying:Once(function() combatants[model] = nil; baseSpeed[model] = nil end) end
 end
 
+-- Limp: every limb joint except the root becomes a limited ball socket, so the body folds instead of falling apart (R6 default).
+-- Idempotent (a launched body that dies is not socketed twice); unlimp undoes it for a launch that ends alive.
+local function limp(model: Model)
+	if model:GetAttribute("Limp") then return end
+	model:SetAttribute("Limp", true)
+	for _, m in model:GetDescendants() do
+		if m:IsA("Motor6D") and m.Name ~= "RootJoint" and m.Part0 and m.Part1 then
+			local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
+			a0.Name, a1.Name, a0.CFrame, a1.CFrame = "LimpAtt", "LimpAtt", m.C0, m.C1
+			a0.Parent, a1.Parent = m.Part0, m.Part1
+			local b = Instance.new("BallSocketConstraint")
+			b.Name, b.Attachment0, b.Attachment1, b.LimitsEnabled, b.TwistLimitsEnabled, b.UpperAngle = "LimpSocket", a0, a1, true, true, 70
+			b:SetAttribute("Collide", m.Part1.CanCollide)
+			b.Parent = m.Part1
+			m.Part1.CanCollide = true -- R6 limbs do not collide by default: they would sink into the floor
+			m.Enabled = false
+		end
+	end
+end
+local function unlimp(model: Model)
+	if not model:GetAttribute("Limp") then return end
+	model:SetAttribute("Limp", nil)
+	for _, d in model:GetDescendants() do
+		if d:IsA("BallSocketConstraint") and d.Name == "LimpSocket" then
+			local part = d.Parent
+			if part and part:IsA("BasePart") then part.CanCollide = d:GetAttribute("Collide") == true end
+			d:Destroy()
+		elseif d:IsA("Attachment") and d.Name == "LimpAtt" then d:Destroy()
+		elseif d:IsA("Motor6D") then d.Enabled = true end
+	end
+end
+
+-- Network owner of every assembly of the model (a limp body is one assembly per limb: setting the root alone leaves the limbs to
+-- the client). nil = the server.
+local function own(model: Model, p: Player?)
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") and d:CanSetNetworkOwnership() then d:SetNetworkOwner(p) end -- false for anchored / welded-to-anchored / outside workspace
+	end
+end
+
+-- Death ragdoll
+local function ragdoll(model: Model, hum: Humanoid)
+	hum.BreakJointsOnDeath = false
+	limp(model)
+	-- the dead player's client would keep simulating its body: the server takes it over. A balanced body never tips by itself, so
+	-- push it over (after the Dead state has settled) from shoulder height in a random direction.
+	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local torso = model:FindFirstChild("Torso") :: BasePart?
+	if root and torso and not root.Anchored then
+		own(model, nil)
+		task.delay(0.1, function()
+			if not torso.Parent then return end
+			local a = math.random() * math.pi * 2
+			torso:ApplyImpulseAtPosition(Vector3.new(math.cos(a), 0, math.sin(a)) * torso.AssemblyMass * 22, torso.Position + torso.CFrame.UpVector * 1.5)
+		end)
+	end
+end
+
 local function finish(model: Model, s: Vitals.State, source: any, died: boolean)
 	sync(model, s)
 	if died then
 		local hum = model:FindFirstChildOfClass("Humanoid")
-		if hum then hum.Health = 0 end
+		if hum then ragdoll(model, hum); hum.Health = 0 end
 		for _, fn in diedHandlers do task.spawn(fn, model, source) end
 	end
 end
@@ -80,7 +143,8 @@ function CombatService.damage(model: Model, amount: number, source: any, opts: O
 	for _, fn in modifiers do table.insert(mults, fn(model, amount, src)) end
 	amount *= HeroRules.strongest(mults)
 	if amount <= 0 then return end -- fully absorbed (e.g. a frontal Vibranium Block)
-	local lost, _, brokeNow, died = Vitals.damage(s, amount, model:GetAttribute("Team") == "Survivor", Config.Medical.BleedOut)
+	local lost, soaked, brokeNow, died = Vitals.damage(s, amount, model:GetAttribute("Team") == "Survivor", Config.Medical.BleedOut)
+	if lost + soaked > 0 then for _, fn in damagedHandlers do task.spawn(fn, model, lost + soaked, source) end end
 	if brokeNow then for _, fn in shieldHandlers do task.spawn(fn, model) end end
 	if lost > 0 then hitAt[model] = os.clock() end
 	if opts and lost > 0 then
@@ -121,6 +185,7 @@ function CombatService.applyRadial(pos: Vector3, radius: number, dmg: number, so
 	for model in combatants do
 		if teams[model:GetAttribute("Team") :: string] and distanceTo(model, pos) <= radius then
 			CombatService.damage(model, dmg, source, opts)
+			CombatService.launch(model, pos, Config.Launch.Explosion)
 		end
 	end
 end
@@ -161,17 +226,72 @@ function CombatService.setBleedMult(fn: (Model) -> number) bleedMult = fn end
 
 -- Shared crowd-control guardrail (GDD 7: shared stun immunity): staggers (slows) the target for secs; refused during a stagger,
 -- during the immunity window after it, or while the model has StunImmuneUntil (Doom: Overload / hero-count scaling).
-function CombatService.stagger(model: Model, secs: number): boolean
-	local s = combatants[model]
+local function tryCC(model: Model, s: Vitals.State?, secs: number): boolean
 	if not s or s.dead or (model:GetAttribute("StunImmuneUntil") or 0) > workspace:GetServerTimeNow() then return false end
 	local st = ccState[model]
 	if not st then st = { ccUntil = 0, immuneUntil = 0 }; ccState[model] = st; model.Destroying:Once(function() ccState[model] = nil end) end
 	local extra = (model:GetAttribute("StunImmunityExtra") or 0) :: number
-	if not HeroRules.tryStagger(st, os.clock(), secs, Config.Hero.CCImmunity + extra) then return false end
+	return HeroRules.tryStagger(st, os.clock(), secs, Config.Hero.CCImmunity + extra)
+end
+
+function CombatService.stagger(model: Model, secs: number): boolean
+	local s = combatants[model]
+	if not tryCC(model, s, secs) then return false end
 	model:SetAttribute("StaggerUntil", workspace:GetServerTimeNow() + secs)
-	sync(model, s)
+	sync(model, s :: Vitals.State)
 	return true
 end
+
+-- GDD 12: ragdolled (RagdollUntil, server time) and thrown `studs` away from `from` for `row.Secs`. A shared CC (same immunity as a
+-- stagger); Hulk's Worldbreaker is immune, Captain's front block cuts the knockback. A player's body belongs to the server meanwhile:
+-- the client cannot steer it and the movement guard skips server-owned bodies (no ragdoll flag a cheater could fake).
+function CombatService.launch(model: Model, from: Vector3, row: { Secs: number, Studs: number }): boolean
+	local s = combatants[model]
+	local hum = model:FindFirstChildOfClass("Humanoid")
+	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not (hum and root) or root.Anchored or (model:GetAttribute("WorldUntil") or 0) > workspace:GetServerTimeNow() then return false end
+	if model:GetAttribute("Team") == "Doom" then return false end -- Doom is never ragdolled: he gets staggers (Decisions)
+	if not tryCC(model, s, row.Secs) then return false end
+	local flat = Vector3.new(root.Position.X - from.X, 0, root.Position.Z - from.Z)
+	flat = if flat.Magnitude > 1e-3 then flat.Unit else -root.CFrame.LookVector
+	local studs = row.Studs
+	if model:GetAttribute("Blocking") and root.CFrame.LookVector:Dot(-flat) > 0.5 then studs *= Config.Launch.BlockMult end
+	local untilT = workspace:GetServerTimeNow() + row.Secs
+	model:SetAttribute("RagdollUntil", untilT)
+	limp(model)
+	own(model, nil)
+	hum.PlatformStand = true
+	local v = HeroRules.launchSpeed(studs, workspace.Gravity)
+	RunService.Heartbeat:Once(function() -- after the step that split the limbs into their own assemblies (set before, it is lost)
+		for _, d in model:GetDescendants() do -- every limb assembly, or the limbs drag the root back
+			if d:IsA("BasePart") and not d.Anchored then d.AssemblyLinearVelocity = flat * v + Vector3.new(0, v, 0) end
+		end
+	end)
+	task.delay(row.Secs, function()
+		if model:GetAttribute("RagdollUntil") == untilT then CombatService.getUp(model) end
+	end)
+	return true
+end
+
+-- End a ragdoll (timer, or a recovery move: Web Swing / Repulsor Dash). A dead body stays limp.
+function CombatService.getUp(model: Model)
+	if not model:GetAttribute("RagdollUntil") then return end
+	model:SetAttribute("RagdollUntil", nil)
+	local s = combatants[model]
+	local hum = model:FindFirstChildOfClass("Humanoid")
+	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not (s and hum and root) or s.dead or not model.Parent then return end
+	unlimp(model)
+	hum.PlatformStand = false
+	local look = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
+	if look.Magnitude < 1e-3 then look = Vector3.zAxis end
+	root.CFrame = CFrame.lookAt(root.Position + Vector3.new(0, 1, 0), root.Position + Vector3.new(0, 1, 0) + look) -- stand up where it lies
+	root.AssemblyLinearVelocity = Vector3.zero
+	local p = Players:GetPlayerFromCharacter(model)
+	if p then own(model, p) end -- AI bots stay server-owned
+	hum:ChangeState(Enum.HumanoidStateType.GettingUp)
+end
+function CombatService.isRagdolled(model: Model?): boolean return model ~= nil and model:GetAttribute("RagdollUntil") ~= nil end
 
 -- Plain slow (not a CC: no immunity window): the strongest active slow wins and the timer refreshes. Clients read SlowMult/SlowUntil
 -- too, because Doom's flight is client-driven and ignores WalkSpeed.

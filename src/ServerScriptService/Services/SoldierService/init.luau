@@ -71,6 +71,8 @@ function SoldierService.shoot(m: Model, origin: Vector3, dir: Vector3): Model?
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = { m }
 	local hit = EasyCast:rayCast(origin, d * S.Rifle.Range, { params = params })
+	m:SetAttribute("ShotTo", if hit then hit.Position else origin + d * S.Rifle.Range) -- every client draws the tracer + recoil (CharacterAnim)
+	m:SetAttribute("ShotSeq", ((m:GetAttribute("ShotSeq") :: number?) or 0) + 1)
 	local target = hit and hit.Instance:FindFirstAncestorOfClass("Model")
 	-- Arcane Chains: shooting while chained struggles against your own chain; a teammate's shot at a chained survivor chips it.
 	local own = m:GetAttribute("ChainHp")
@@ -89,6 +91,7 @@ end
 local function explode(m: Model, pos: Vector3)
 	local e = Instance.new("Explosion") -- visual only: no pressure, no joint breaking
 	e.Position, e.BlastRadius, e.BlastPressure, e.DestroyJointRadiusPercent = pos, S.Explosive.Radius, 0, 0
+	e.Visible = false; e:SetAttribute("Fx", "Boom"); e:SetAttribute("FxColor", Color3.fromRGB(255, 190, 90)) -- cartoon blast on clients (Vfx)
 	e.Parent = workspace
 	EasyCast:showSphere(pos, S.Explosive.Radius)
 	CombatService.applyRadial(pos, S.Explosive.Radius, S.Explosive.Damage, playerOf(m) or m, TARGETS)
@@ -104,6 +107,7 @@ function SoldierService.throw(m: Model, origin: Vector3, dir: Vector3): boolean
 	p.Shape, p.Size, p.Color, p.Material = Enum.PartType.Ball, Vector3.new(1.2, 1.2, 1.2), Color3.fromRGB(40, 40, 40), Enum.Material.Metal
 	p.CFrame = CFrame.new(origin + dir * 2)
 	p.CanQuery = false
+	p:SetAttribute("Fx", "Grenade") -- clients draw the modelled grenade + fuse sparks on it (Vfx)
 	p.Parent = workspace
 	p.AssemblyLinearVelocity = dir * S.Explosive.Speed + Vector3.new(0, 12, 0)
 	local att = Instance.new("Attachment")
@@ -128,6 +132,8 @@ function SoldierService.Start()
 	local function mine(player: Player): (Model?, Vector3?)
 		local ch = player.Character
 		local root = ch and ch:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if CombatService.isRagdolled(ch) then return nil, nil end -- no shooting or throwing while launched
+		if not ch or CombatService.getTeam(ch) ~= "Survivor" or not CombatService.isAlive(ch) then return nil, nil end -- lobby characters are not combatants
 		return ch, root and root.Position
 	end
 	NetWorkEvents.Combat.Fire.OnServerEvent:Connect(function(player: Player, weapon: string, origin: Vector3, dir: Vector3)
@@ -153,7 +159,7 @@ function SoldierService.Start()
 		local st, state = ch and states[ch], ch and CombatService.getState(ch)
 		if not (ch and st and state) or state.dead or state.downed or ch:GetAttribute("Hero") then return end -- heroes have no slide
 		local now = os.clock()
-		if now < st.slideReady or ch:GetAttribute("ChainHp") then return end
+		if now < st.slideReady or ch:GetAttribute("ChainHp") or CombatService.isRagdolled(ch) then return end
 		st.slideReady = now + S.Slide.Cooldown * Vitals.slideCooldownMult(state, Config)
 		ch:SetAttribute("SlideUntil", workspace:GetServerTimeNow() + S.Slide.Duration) -- hitbox-lowering hook for later
 	end)

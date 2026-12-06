@@ -30,6 +30,7 @@ function Melee.swing(ctx, cfg: any, aim: Vector3, mult: number?, hitFn: ((Model,
 	local flash = Instance.new("Part") -- swing flash (visual)
 	flash.Anchored, flash.CanCollide, flash.CanQuery, flash.CanTouch, flash.Material = true, false, false, false, Enum.Material.ForceField
 	flash.Size, flash.CFrame, flash.Color, flash.Transparency = Vector3.new(cfg.Width, 4, cfg.Range), cf, Color3.new(1, 1, 1), 0.5
+	flash:SetAttribute("Fx", "Swing")
 	flash.Parent = workspace
 	TweenService:Create(flash, TweenInfo.new(0.15), { Transparency = 1 }):Play()
 	Debris:AddItem(flash, 0.2)

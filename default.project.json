@@ -16,7 +16,8 @@
     },
     "StarterPlayer": {
       "$properties": {
-        "CharacterWalkSpeed": 8
+        "CharacterWalkSpeed": 8,
+        "EnableMouseLockOption": false
       },
       "StarterCharacter": {
         "$className": "Model",

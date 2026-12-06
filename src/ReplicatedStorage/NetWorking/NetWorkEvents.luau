@@ -10,6 +10,7 @@ local Events = {
     Doombot = {},
     Hero = {},
     Debug = {},
+    Shop = {},
 }
 
 -- Soldier (client sends intent only; the server owns ammo, cooldowns and damage)
@@ -38,6 +39,10 @@ Events.Hero.Use = QuickNet:register("HeroUse", data.String, data.Vector3F32, dat
 Events.Hero.Aim = QuickNet:register("HeroAim", data.Vector3F32):SetRateLimit(30, 1) -- current aim while a hold ability (blasters, laser) is held
 
 Events.Round.Result = QuickNet:register("RoundResult", data.String)
+Events.Round.Feed = QuickNet:register("Feed", data.String, data.String, data.String, data.String) -- kill feed: killer, killer team, victim, victim team
+
+-- Shop (lobby): buy a hero with Cash; the server checks the price, ownership and balance
+Events.Shop.BuyHero = QuickNet:register("BuyHero", data.String):SetRateLimit(5, 1)
 
 -- Studio-only (AdminService / VoxelService ignore them in live servers)
 Events.Debug.Admin = QuickNet:register("Admin", data.String, data.String):SetRateLimit(20, 1)

@@ -11,6 +11,10 @@ local NetWorkEvents = require(ReplicatedStorage.NetWorking.NetWorkEvents)
 local Aim = require(script.Parent.Aim)
 local Rig = require(ReplicatedStorage.Modules.Shared.Rig)
 local Inputs = require(script.Parent.Inputs)
+local Mover = require(script.Parent.Mover)
+local CharacterAnim = require(script.Parent.CharacterAnim)
+local Sfx = require(script.Parent.Sfx)
+local Vfx = require(script.Parent.Vfx)
 
 local S = Config.Soldier
 local player = Players.LocalPlayer
@@ -29,6 +33,7 @@ local function tracer(from: Vector3, to: Vector3)
 	p.CFrame = CFrame.lookAt(from, to) * CFrame.new(0, 0, -len / 2)
 	p.Parent = workspace
 	Debris:AddItem(p, 0.06)
+	if len > 0.1 then Vfx.muzzle(from, (to - from) / len) end
 end
 
 -- A horizontal LinearVelocity we drive every frame (gravity still applies).
@@ -138,9 +143,18 @@ function CombatController.Start()
 		if root and d then NetWorkEvents.Combat.Throw:FireServer(root.Position, d) end
 	end)
 
+	-- GDD 12 launch: the server owns the ragdolled body. Drop our own move/slide when it starts; stand up when we get the body back.
+	local wasRagdolled = false
 	RunService.Heartbeat:Connect(function(dt: number)
 		local ch, root = me()
 		if not (ch and root) then return end
+		local rag = ch:GetAttribute("RagdollUntil") ~= nil
+		if rag ~= wasRagdolled then
+			wasRagdolled = rag
+			local hum = ch:FindFirstChildOfClass("Humanoid")
+			if rag then Mover.stop(); stopSlide(true)
+			elseif hum and hum.Health > 0 then hum:ChangeState(Enum.HumanoidStateType.GettingUp) end
+		end
 		stepRooted(ch, root)
 		stepSlide(dt, ch, actions.SoldierSlide:GetState())
 		if (ch:GetAttribute("Hp") or 1) <= 0 then return end
@@ -151,7 +165,8 @@ function CombatController.Start()
 				local d = Aim.dir(ch, root)
 				if d then
 					NetWorkEvents.Combat.Fire:FireServer("Rifle", root.Position, d)
-					tracer(root.Position + Vector3.new(0, 1.5, 0), root.Position + d * 120)
+					tracer(CharacterAnim.muzzle(ch) or root.Position + Vector3.new(0, 1.5, 0), root.Position + d * 120) -- from the rifle (visual only)
+					Sfx.play("Shot", root)
 				end
 			end
 		else

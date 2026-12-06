@@ -13,7 +13,7 @@
 - Scripts parented to PlayerGui are wiped when the player respawns (rounds respawn them). Put test LocalScripts in `LocalPlayer.PlayerScripts`.
 - Client execute fails with "Target is not reachable" for a few seconds after Play starts; retry. Client attribute changes do NOT replicate to the server (only server->client).
 - An auto-mode classifier may deny `execute_luau` scripts that look like monitoring (e.g. LogService listeners); the user must allow it in settings.
-- **Admin panel** (Studio only): click ADMIN or F2. A server script can drive it by setting workspace attribute `AdminCmd` to `"cmd|arg#uniqueNumber"` (commands in `AdminService`). Useful: `noend|` (round cannot end), `ai|3`, `dummy|x,y,z`, `role|Doom`, `bleed|Severe`, `injure|Arm`, `clearbots|`. Clearing AI soldiers while you are Doom makes Doom win (no survivors), so turn `noend` on first.
+- **Admin panel** (Studio only): click ADMIN or F2. A server script can drive it by setting workspace attribute `AdminCmd` to `"cmd|arg#uniqueNumber"` (commands in `AdminService`). Useful: `noend|` (round cannot end), `ai|3`, `dummy|x,y,z`, `role|Doom`, `bleed|Severe`, `injure|Arm`, `clearbots|`, `doombots|3` (AI Doombots at the DoomHatches, button "Spawn 3 Doombots"). Clearing AI soldiers while you are Doom makes Doom win (no survivors), so turn `noend` on first.
 - `screen_capture` moves the camera (high, looking down); reset with `CameraType=Custom` + `CameraSubject=Humanoid` or restart Play before aiming with the mouse tool. Cover in the arena (pillars, barricades) blocks shots: check line of sight before blaming code.
 - Soldier AI has no pathfinding: it spawns on a ring around Doom and strafes.
 
@@ -23,3 +23,19 @@
 - Admin tests: set workspace attr `AdminCmd` ("cmd|arg#n"). Turn on `noend` first; clearing AI soldiers while you are Doom ends the round (Doom wins).
 - 3 AI soldiers kill 10000-HP Doom in about a minute (placeholder HP). Raise `Config.Bots.AiSpreadMult` to make them harmless during ability tests.
 - Cover blocks shots: pick open ground or check line of sight before blaming code.
+- (2026-12-05) A test `Script` that calls a service owns the threads that call starts (e.g. ConversionService's countdown): `script:Destroy()` kills them silently. Keep test scripts alive.
+- (2026-12-05) Studio was in device emulation (TouchEnabled true, touch buttons visible). `user_mouse_input` clicks do NOT reach GUI buttons there (existing touch buttons do not fire either); test the code path another way.
+- (2026-12-05) Holding Space fires repeated JumpRequests: it toggles double-tap flight off again. Double-tap, then hold W. Doom flight runs out of fuel in ~5 s.
+- (2026-12-05) Bodies die fast in tests: sample in the SAME call as the kill (or from the test Script), or you read the next character. Admin dummies are anchored and removed on death: clone `StarterPlayer.StarterCharacter` + `CombatService.register` for a test body.
+- (2026-12-05) Network sim: `settings().Network` (In/Outbound MinDelayMs, JitterMs, LossPercent; persists across sessions, read it first). User leaves IN 150/70/0.5 OUT 180/90/0.5 on. Under it, server-side positions of client-owned characters arrive ~2 s after the client's ability request: never assume "request first, movement second".
+- (2026-12-05) A LocalScript probe's `workspace:SetAttribute` stays on the CLIENT (no replication up): read it with a Client execute. Two `execute_luau` calls in one message ran one after the other, not in parallel: put watchers in a LocalScript before sending input.
+- (2026-12-05) Doombot fallback spawn was inside a castle voxel wall (dash looked broken). Check `Raycast` around a spawn before blaming movement code.
+
+## Recipes added on night 2 (2026-12-06)
+- **Set up a role fast** (Server execute, waits between): `noend|#n`, `phase|Prep#n`, `role|Doom#n`, `phase|Combat#n`, `god|#n`, `cooldowns|#n` (Doom cooldowns + fuel + Overload), `hero|Spider#n` (works in Combat), `ai|3#n`, `doombots|2#n`. `clearbots|` while you are Doom ends the round (Doom wins) even with noend.
+- **Teleport on the server**: a temporary `Script` in ServerScriptService that requires the REAL `AntiCheatService`, calls `teleported(ch)` in a loop and `PivotTo` once (the admin `tp` only knows named points: survivor, doom, center, lobby).
+- **Watch a character**: client `_G.camLoop = RenderStepped:Connect(...)` setting a Scriptable camera every frame (disconnect before the next one; reset with CameraType Custom + CameraSubject).
+- **Catch client events** the capture is too slow for: a LocalScript in `PlayerScripts` that counts / logs into a StringValue (e.g. Explosions arriving with their `Fx` attribute), then read the value.
+- **Check a clip pose frame-exact without Play**: Edit-mode R6 dummies (`Players:CreateHumanoidModelFromDescription(desc, R6)`, HRP anchored, coloured limbs), `mot.C0 = mot.C0 * (rot0:Inverse() * Clips.pose(clip, joint, t, mirror) * rot0)`; read arm directions `torso.CFrame:VectorToObjectSpace(-arm.CFrame.UpVector)` (-Z = forward) when the picture is ambiguous. Require a CLONE of the module parented next to the original (a parentless clone cannot `require(script.Parent...)`).
+- Edit-mode particles do not simulate reliably: judge particles in Play. A test wall: anchored part 40 x 120 x 3, 5.5 studs in front of the camera look.
+- Dark avatars look black in Edit captures (backlight): use Neon or a Play capture.

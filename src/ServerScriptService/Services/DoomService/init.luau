@@ -28,7 +28,10 @@ local states: { [Model]: St } = {}
 local attackHandlers: { (Model, string) -> () } = {}
 -- Spider-Sense etc.: told when Doom STARTS an attack ("Punch" | "Blast" | "Laser" | "Chains").
 function DoomService.onAttack(fn: (Model, string) -> ()) table.insert(attackHandlers, fn) end
-local function signal(m: Model, kind: string) for _, fn in attackHandlers do task.spawn(fn, m, kind) end end
+local function signal(m: Model, kind: string)
+	m:SetAttribute("Act", kind); m:SetAttribute("ActSeq", ((m:GetAttribute("ActSeq") :: number?) or 0) + 1) -- clients pose it (CharacterAnim)
+	for _, fn in attackHandlers do task.spawn(fn, m, kind) end
+end
 
 local function st(m: Model): St
 	local s = states[m]
@@ -135,6 +138,7 @@ local function punch(player: Player, aim: Vector3)
 	local box = Vector3.new(D.Punch.BoxWidth * scale / 2, D.Punch.BoxHeight * scale / 2, len)
 	for _, v in victimsOf(EasyCast:overlapBox(cf, box, { overlap = EasyCast.overlapParams(nil, { ch }) })) do
 		CombatService.damage(v, dmg, player, if s.combo == 3 then { bleed = "Moderate" } else nil) -- 3rd hit = Moderate bleed
+		if s.combo == 3 then CombatService.launch(v, root.Position, if overloadOn(s) then Config.Launch.OverloadPunch else Config.Launch.Punch3) end
 		gain(ch, s, D.Overload.GainSoldier)
 		hitMark(player)
 	end
@@ -154,12 +158,14 @@ local function blast(player: Player)
 	for _, v in victimsOf(EasyCast:overlapSphere(pos, outer, { overlap = EasyCast.overlapParams(nil, { ch }) })) do
 		local d = (v:GetPivot().Position - pos).Magnitude
 		CombatService.damage(v, (if d <= inner then D.Blast.Inner else D.Blast.Outer) * mult, player, { bleed = D.Blast.Bleed })
+		CombatService.launch(v, pos, if d <= inner then Config.Launch.Blast else Config.Launch.Explosion) -- GDD 12 "direct" = inner radius
 		gain(ch, s, D.Overload.GainSoldier)
 		hitMark(player)
 	end
 	ch:SetAttribute("BlastSeq", ((ch:GetAttribute("BlastSeq") :: number?) or 0) + 1) -- clients shake the camera on change
 	local e = Instance.new("Explosion") -- visual only
 	e.Position, e.BlastRadius, e.BlastPressure, e.DestroyJointRadiusPercent = pos, outer, 0, 0
+	e.Visible = false; e:SetAttribute("Fx", "Boom"); e:SetAttribute("FxColor", Color3.fromRGB(90, 255, 130)) -- cartoon blast on clients (Vfx)
 	e.Parent = workspace
 end
 
@@ -305,6 +311,8 @@ function DoomService.Tick(_, dt: number)
 			-- moving through structures destroys them (Overdrive and Flight both)
 			local v = root.AssemblyLinearVelocity
 			local ahead = root.Position + Vector3.new(v.X, v.Y * 0.5, v.Z) * 0.12
+			-- floors are destructible too: keep the sphere's bottom at Doom's feet so moving never digs a trench under him (R6: feet = root - 3 x scale)
+			ahead = Vector3.new(ahead.X, math.max(ahead.Y, root.Position.Y - 3 * m:GetScale() + D.Overdrive.DestroyRadius + 0.25), ahead.Z)
 			if VoxelService.damageSphere(ahead, D.Overdrive.DestroyRadius, D.Overdrive.DestroyDamage, m) > 0 then gain(m, s, D.Overload.GainVoxelCluster) end
 		elseif t - s.lastFuelUse >= D.Fuel.RegenDelay and grounded(m, root) then
 			local moving = Vector3.new(root.AssemblyLinearVelocity.X, 0, root.AssemblyLinearVelocity.Z).Magnitude > 1

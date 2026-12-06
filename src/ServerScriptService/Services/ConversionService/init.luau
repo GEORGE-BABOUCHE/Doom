@@ -8,6 +8,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Modules.Shared.Config)
 local CombatService = require(script.Parent.CombatService)
+local Costumes = require(game:GetService("ServerScriptService").Modules.Costumes)
 local DoombotService = require(script.Parent.DoombotService)
 
 local C = Config.Doombot
@@ -16,19 +17,15 @@ local pending: { [Player]: boolean } = {} -- a spawn is already scheduled for th
 
 local function inCombat(): boolean return workspace:GetAttribute("Phase") == "Combat" end
 
-local function hatch(): Vector3
-	local pts = CollectionService:GetTagged("DoombotSpawn")
-	local p = pts[math.random(1, math.max(1, #pts))]
-	return if p and p:IsA("BasePart") then p.Position + Vector3.new(0, 3, 0) else C.FallbackSpawn
-end
-
 local function spawnBot(p: Player)
+	local at = DoombotService.hatch()
+	pcall(function() p:RequestStreamAroundAsync(at, 4) end) -- coming from the far lobby: stream the hatch area in first
 	p:SetAttribute("Role", "Doombot")
 	p:LoadCharacter()
 	local ch = p.Character
 	if not ch then return end
-	ch:PivotTo(CFrame.new(hatch()))
-	for _, d in ch:GetDescendants() do if d:IsA("BasePart") then d.Color = C.Color end end -- placeholder look
+	ch:PivotTo(CFrame.new(at))
+	Costumes.apply(ch, "Doombot", p:GetAttribute("HeroPick") :: string?) -- robot look; a converted hero keeps a colour band
 	-- GDD: a converted hero keeps a visual trait and 65 HP (not the hero's abilities); everyone else is a Standard 50 HP Doombot
 	CombatService.register(ch, if p:GetAttribute("HeroPick") then C.ConvertedHp else C.Hp, "Bot", C.WalkSpeed)
 	CollectionService:AddTag(ch, "BotUnit")

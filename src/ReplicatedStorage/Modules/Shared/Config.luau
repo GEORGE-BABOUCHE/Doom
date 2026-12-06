@@ -21,7 +21,7 @@ return {
 		Punch = { Damage = { 30, 30, 45 }, Swing = 0.5, Range = 9, BoxWidth = 9, BoxHeight = 9, ComboReset = 1.2 }, -- hitbox in unscaled studs (x Doom scale); placeholders
 		Laser = { Damage = 18, Tick = 0.2, Duration = 3.5, Cooldown = 14, Range = 220, TurnDegPerSec = 45, MoveMult = 0.35, Bleed = "Severe", Radius = 0.6, CarveRadius = 4, CarveDamage = 150 }, -- turn rate/range/carve placeholders
 		Blast = { Inner = 65, Outer = 35, InnerRadius = 12, OuterRadius = 26, Cooldown = 16, Bleed = "Moderate" }, -- radii placeholders
-		Fuel = { Max = 100, OverdriveDrain = 12, FlightDrain = 20, RegenDelay = 1.5, RegenWalk = 14, RegenStill = 22 }, -- GDD
+		Fuel = { Max = 100, OverdriveDrain = 12, FlightDrain = 10, RegenDelay = 1.5, RegenWalk = 14, RegenStill = 22 }, -- GDD; FlightDrain 20 -> 10 by user (10 s of flight)
 		Overdrive = { Speed = 46, DestroyRadius = 8, DestroyDamage = 1000 }, -- speed/radius/damage placeholders
 		Flight = { Speed = 55, Vertical = 38, Ceiling = 220, DestroyRadius = 8, Accel = 5, DoubleTapSeconds = 0.3 }, -- GDD ceiling ~220; speeds placeholders
 		Shield = { Capacity = 450, Cooldown = 18 }, -- GDD (capacity scales with 3+ heroes later)
@@ -50,28 +50,58 @@ return {
 	Voxel = {
 		WallHp = 100, -- damage that carves a hit's full radius (less = smaller hole)
 		Size = 4, -- smallest piece a carve leaves (fewer parts per hit; measured on the tower: 2 -> 66 parts, 3 -> 48, 4 -> 20, 6 -> 11). GDD: 4
-		VoidY = -50, -- GDD: 20 studs below the lowest walkable floor (set per map)
+		VoidY = -50, -- GDD: 20 studs below the lowest walkable floor (castle catacombs at -30)
 		DebugBlast = { Radius = 12, Damage = 150 }, -- press G in Studio to blast where you aim
-		TestCastle = true, -- placeholder arena; turn off once a real map is tagged "Destructible"
+	},
+
+	Map = "DoomsCastle", -- ServerStorage.Maps.<name> (with its own Lighting folder), cloned into workspace at server start (VoxelService)
+
+	-- Lobby: a small hall far from the arena (workspace.Lobby, saved in the place, Persistent streaming) for waiting and dead players.
+	-- Spawn = fallback when no part is tagged LobbySpawn; DeathCam = seconds a dead player watches their body before moving there.
+	Lobby = { Spawn = Vector3.new(0, 424, 900), DeathCam = 3, CorpseLinger = 2 },
+
+	-- GDD 15 payouts (shared currency "Cash"). Doom survival bonuses: not defined in the GDD yet. Hero prices = Heroes[id].Unlock.
+	Economy = { DamagePerCash = 20, Revive = 35, SurvivorWin = 120, DoomKillSoldier = 30, DoomKillHero = 70, DoomWipe = 150,
+		BotHit = 5, BotInterrupt = 20, BotRepair = 15, -- Doombot: per Small Beam hit, per heal/revive channel it breaks, per finished repair (X-ray assist: not wired)
+		TrialsPerDay = 3, -- GDD 19: hero trial tickets, reset at midnight UTC; one ticket = one round as a locked hero
+		-- GDD 21 daily quests (reset at midnight UTC); every quest done 3 days in a row = 1.5x quest rewards (Payouts.streakMult)
+		Quests = {
+			{ Id = "Rounds", Text = "Play 3 rounds", Goal = 3, Reward = 150 },
+			{ Id = "DamageDoom", Text = "Deal 5,000 damage to Doom", Goal = 5000, Reward = 200 },
+			{ Id = "Revives", Text = "Revive 2 teammates", Goal = 2, Reward = 150 },
+			{ Id = "DoombotRound", Text = "Play a round as a Doombot", Goal = 1, Reward = 100 },
+			{ Id = "SurvivorWin", Text = "Win a round as a Survivor", Goal = 1, Reward = 250 },
+			{ Id = "DoomSurvive", Text = "Survive a round as Doom", Goal = 1, Reward = 300 },
+		},
 	},
 
 	Round = {
 		MinPlayers = 1, -- 1 = solo testing (see AdminPanel)
+		LobbySeconds = 15, -- intermission in the lobby between rounds (placeholder)
 		PrepSeconds = 20, -- placeholder
 		CombatSeconds = 300, -- placeholder; GDD payout assumes ~5 minute matches. Expiry = draw until defined.
 		ConclusionSeconds = 10,
 		RewardsSeconds = 5,
-		DoomSpawn = Vector3.new(0, 5, -125),
-		SurvivorSpawn = Vector3.new(0, 5, -34),
+		DoomSpawn = Vector3.new(0, 63, -340), -- fallbacks: the map's DoomSpawn / SurvivorSpawn tagged parts win (Shared/MapPoint)
+		SurvivorSpawn = Vector3.new(0, 3, 362),
 		RespawnDelay = 3, -- outside Combat only
 	},
 
 	Combat = { MaxOriginDrift = 10 }, -- studs between claimed and server position
+	-- Movement guard (AntiCheatService, GDD 26): horizontal distance per Sample s vs the allowed speed * Slack + Extra studs (+ ping);
+	-- a breach rubber-bands to the last good spot and adds 1 suspicion (decays ScoreDecay/s); FlagScore logs a warning.
+	MoveGuard = { Sample = 0.5, Slack = 1.3, Extra = 3, Grace = 0.75, BoostKeep = 2.5, MaxPing = 0.5, ScoreDecay = 0.25, FlagScore = 6 }, -- BoostKeep: s an authorised move's budget waits for late physics
 
 	-- Heroes (GDD 7). User decision 2026-12-04: keep the real names. Ids are stable internal keys; Name is the display string.
 	-- Hp, UltChargeSeconds, stagger numbers and every ability number below are PLACEHOLDERS (the GDD gives none for Captain America).
 	-- Heroes keep the Soldier loadout (rifle, slide, medical); hero keys are 1-4 + V so they never clash with it.
 	Hero = { Hp = 150, UltChargeSeconds = 60, CCImmunity = 2, StaggerSpeedMult = 0.35 },
+	-- GDD 12 ragdoll + launch (range midpoints): Secs ragdolled, Studs thrown (45 deg arc). Shares the stagger CC immunity. Hero rows hit
+	-- Doombots only (Doom keeps his stagger). BlockMult = knockback taken through Captain's front block.
+	-- shortcut: "Laser sustained" (1 s, 10-15 studs) is not wired: the GDD does not say how long is sustained; add once decided.
+	Launch = { Punch3 = { Secs = 1.5, Studs = 20 }, OverloadPunch = { Secs = 2.5, Studs = 60 }, Blast = { Secs = 2, Studs = 37.5 },
+		Leap = { Secs = 2, Studs = 37.5 }, Bifrost = { Secs = 2.5, Studs = 60 }, BlockMult = 0.5,
+		Explosion = { Secs = 1.5, Studs = 20 } }, -- not in GDD 12: grenade, Iron missiles + Hulkbuster blasts, Blast outer ring (placeholder)
 	Heroes = {
 		Captain = {
 			Name = "Captain America", Slots = 2, Unlock = 1000, NoRifle = true, M1 = "Shield Strike", -- his weapon is his shield: no rifle, no grenade
@@ -127,7 +157,7 @@ return {
 			Abilities = { "Core Laser", "Micro Missiles", "Repulsor Dash" }, Ult = "Hulkbuster", -- Hand Blasters became the M1 palm laser
 			Palm = { Cooldown = 0.5, Damage = 14, Range = 150, Radius = 0.4 }, -- M1: 2 shots/s
 			-- passive Flight: double-tap jump, fuel gauge, never destroys voxels (same feel as Doom's: shared client module Flight)
-			Flight = { Speed = 55, Vertical = 38, Ceiling = 220, Accel = 5, DoubleTapSeconds = 0.3, Fuel = 100, Drain = 20, Regen = 22, RegenDelay = 1.5 },
+			Flight = { Speed = 55, Vertical = 38, Ceiling = 220, Accel = 5, DoubleTapSeconds = 0.3, Fuel = 100, Drain = 10, Regen = 22, RegenDelay = 1.5 },
 			Laser = { Seconds = 2.5, Tick = 0.1, Damage = 13, ShieldMult = 2, Range = 120, Width = 2, Cooldown = 14, MoveMult = 0.5 }, -- ~130 dps, x2 vs the Energy Shield, pierces bots
 			Missiles = { Cooldown = 14, Count = 6, Range = 90, Targets = 4, Speed = 55, Damage = 15, Interval = 0.08, Splash = 4, Spread = 1.2, Carve = 3.5, CarveDamage = 300 }, -- every missile breaks voxels where it bursts -- no lock: they fly straight and burst (Splash) where they land
 			Dash = { Cooldown = 4, Speed = 170, Seconds = 0.3 }, -- instant top speed (~35 studs) along the move/look direction, quick brake
@@ -148,15 +178,15 @@ return {
 
 	-- Wave bots from the old design; kept for the AI fallback / tests, OFF by default.
 	Doombot = {
-		Hp = 50, Cap = 6, SpawnInterval = 10, AggroRange = 150, AttackRange = 5, AttackDamage = 10, AttackCooldown = 1.2,
+		Hp = 50, Cap = 6, SpawnInterval = 10, AggroRange = 600, AttackRange = 5, AttackDamage = 10, AttackCooldown = 1.2,
 		ConvertedHp = 65, Convert = 8, Rebuild = 12, -- GDD: seconds from elimination to Doombot, and from Doombot death to rebuild
 		Gun = { Cooldown = 0.4, Damage = 8, Range = 80 }, -- hitscan shots, ~20 DPS chip, no voxel damage
 		Dash = { Cooldown = 2, Speed = 55, Seconds = 0.15 },
-		Hover = { MinHeight = 1, MaxHeight = 3, Height = 2, Speed = 14 }, -- studs above the floor (raycast), toggled by a double-tap of jump
+		Hover = { MinHeight = 1, MaxHeight = 3, Height = 2, Speed = 14, Accel = 5 }, -- studs above the floor (raycast), toggled by a double-tap of jump
 		XRay = { Seconds = 4, Cooldown = 18 },
 		Heal = { Seconds = 4, HpPerSec = 10, ShieldPerSec = 15, Range = 12, Cooldown = 16, MaxOnDoom = 2 },
 		WalkSpeed = 12, ThinkHz = 4, PerFrame = 10, RepathSeconds = 1.5, MaxPathJobs = 4,
-		Color = Color3.fromRGB(190, 40, 40), FallbackSpawn = Vector3.new(0, 5, -140),
+		Color = Color3.fromRGB(190, 40, 40), FallbackSpawn = Vector3.new(0, 3, 150), -- courtyard; real hatches = Parts/Models tagged DoomHatches
 	},
 
 	-- Client feel (FOV is added on top of the default 70; shake values are camera degrees-ish)
@@ -164,4 +194,18 @@ return {
 
 	-- Solo-test opponents (placeholders)
 	Bots = { SoldierCount = 3, KeepDistance = 40, ThinkHz = 4, DummyDoomScale = 2, AiSpreadMult = 10 },
+
+	-- GDD 18 first-time experience (TutorialService): Doom-first match vs AI Soldier waves; the next wave lands when one bot is left.
+	-- Prompts: seconds after Combat starts, Doom action name, text ({key} = the device's key); each shows once, never if already used.
+	Tutorial = {
+		Wave = 3, Waves = 2, PromptSeconds = 3,
+		Prompts = {
+			{ At = 10, Action = "Run", Text = "Hold {key} to Overdrive" },
+			{ At = 25, Action = "Laser", Text = "Aim and hold {key}: Laser" },
+			{ At = 45, Action = "Blast", Text = "Press {key} to Blast" },
+			{ At = 65, Action = "Chains", Text = "Press {key} to Chain them" },
+			{ At = 90, Action = "Shield", Text = "Press {key} for your Shield" },
+			{ At = 100, Action = "XRay", Text = "Press {key} to see through walls" },
+		},
+	},
 }

@@ -125,6 +125,7 @@ local function missiles(ctx, aim: Vector3)
 			local p = Instance.new("Part")
 			p.Size, p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.Material, p.Color = Vector3.new(0.4, 0.4, 1.4), true, false, false, false, Enum.Material.Neon, GOLD
 			p.CFrame = CFrame.lookAt(from, to)
+			p:SetAttribute("Fx", "Missile")
 			p.Parent = workspace
 			local secs = math.max((to - from).Magnitude / I.Missiles.Speed, 0.05)
 			TweenService:Create(p, TweenInfo.new(secs, Enum.EasingStyle.Linear), { CFrame = CFrame.lookAt(to, to + (to - from)) }):Play()
@@ -133,6 +134,7 @@ local function missiles(ctx, aim: Vector3)
 				if ctx.st.gen ~= gen then return end
 				local boom = Instance.new("Explosion") -- visual only
 				boom.Position, boom.BlastRadius, boom.BlastPressure, boom.DestroyJointRadiusPercent = to, I.Missiles.Splash, 0, 0
+				boom.Visible = false; boom:SetAttribute("Fx", "Boom"); boom:SetAttribute("FxColor", Color3.fromRGB(255, 170, 70)) -- cartoon blast (Vfx)
 				boom.Parent = workspace
 				VoxelService.damageSphere(to, I.Missiles.Carve, I.Missiles.CarveDamage, ctx.ch)
 				local hitSet: { [Model]: boolean } = {}
@@ -140,6 +142,7 @@ local function missiles(ctx, aim: Vector3)
 				for _, m in EasyCast.modelsOf(EasyCast:overlapSphere(to, I.Missiles.Splash, { overlap = EasyCast.overlapParams(nil, { ctx.ch }) }), ctx.enemy) do hitSet[m] = true end
 				for m in hitSet do
 					CombatService.damage(m, I.Missiles.Damage, ctx.player or ctx.ch)
+					CombatService.launch(m, to, Config.Launch.Explosion)
 					ctx.hitMark()
 				end
 			end)

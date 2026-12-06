@@ -76,6 +76,7 @@ end
 local function disc(origin: Vector3): Part
 	local p = Instance.new("Part")
 	p.Size, p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.Material, p.Color, p.Position = Vector3.new(1.4, 1.4, 2.4), true, false, false, false, Enum.Material.Metal, Color3.fromRGB(150, 150, 160), origin
+	p:SetAttribute("Fx", "ThorHammer") -- clients draw the modelled hammer + lightning trail on it (Vfx)
 	p.Parent = workspace
 	return p
 end
@@ -94,6 +95,7 @@ local function bolt(ctx, point: Vector3, radius: number, delay: number, fn: (Vec
 		local b = Instance.new("Part")
 		b.Anchored, b.CanCollide, b.CanQuery, b.CanTouch, b.Material, b.Color = true, false, false, false, Enum.Material.Neon, BLUE
 		b.Size, b.CFrame = Vector3.new(radius * 0.5, 120, radius * 0.5), CFrame.new(point + Vector3.new(0, 60, 0))
+		b:SetAttribute("Fx", "Bolt")
 		b.Parent = workspace
 		TweenService:Create(b, TweenInfo.new(0.25), { Transparency = 1 }):Play()
 		Debris:AddItem(b, 0.3)
@@ -195,6 +197,7 @@ local function bifrost(ctx, aim: Vector3)
 				CombatService.stagger(m, T.Bifrost.StaggerSeconds)
 			end
 			CombatService.damage(m, T.Bifrost.Damage, ctx.player or ctx.ch)
+			if CombatService.getTeam(m) == "Bot" then CombatService.launch(m, p, Config.Launch.Bifrost) end
 			ctx.hitMark()
 		end
 	end)

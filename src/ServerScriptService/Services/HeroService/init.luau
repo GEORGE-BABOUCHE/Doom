@@ -12,6 +12,7 @@ local EasyCast = require(ReplicatedStorage.Packages.EasyCast)
 local AntiCheat = require(script.Parent.AntiCheatService)
 local CombatService = require(script.Parent.CombatService)
 local DoomService = require(script.Parent.DoomService)
+local Costumes = require(game:GetService("ServerScriptService").Modules.Costumes)
 
 local HeroService = {}
 local H = Config.Hero
@@ -102,6 +103,7 @@ function HeroService.equip(player: Player)
 	states[ch] = st
 	ch.Destroying:Once(function() states[ch] = nil end)
 	ch:SetAttribute("Hero", hero)
+	Costumes.apply(ch, hero)
 	for _, a in { "Medkits", "Bandages" } do ch:SetAttribute(a, nil) end -- heroes carry no Soldier supplies (no medkit, bandage, rifle, grenade)
 	ch:SetAttribute("UltCharge", 0)
 	for _, slot in { "1", "2", "3", "4", "U" } do ch:SetAttribute("Cd" .. slot, 0) end
@@ -110,11 +112,20 @@ function HeroService.equip(player: Player)
 end
 
 -- force = admin: skips the phase and cap checks.
+-- Ownership check (EconomyService installs the saved-data one: heroes are bought with Cash). Default: every hero is open.
+local owns: (Player, string) -> boolean = function() return true end
+function HeroService.setOwnership(fn: (Player, string) -> boolean) owns = fn end
+
 function HeroService.pick(player: Player, hero: string?, force: boolean?): boolean
-	if hero == nil then player:SetAttribute("HeroPick", nil); return true end
+	if hero == nil then
+		player:SetAttribute("HeroPick", nil)
+		if player.Character then Costumes.clear(player.Character) end -- back to the player's own look
+		return true
+	end
 	if not kits[hero] then return false end
 	if not force then
 		if workspace:GetAttribute("Phase") ~= "Prep" or player:GetAttribute("Role") ~= "Soldier" then return false end
+		if not owns(player, hero) then return false end -- locked: buy it in the lobby shop
 		if not HeroRules.canPick(picks() :: any, player, hero, SLOTS, HeroRules.cap(#Players:GetPlayers())) then return false end
 	end
 	player:SetAttribute("HeroPick", hero)
@@ -171,6 +182,12 @@ function HeroService.Start()
 		if not AntiCheat.validDirection(aim) then return end
 		local ch, root, st = heroOf(player)
 		if not (ch and root and st) then return end
+		if CombatService.isRagdolled(ch) then -- GDD 12: Web Swing and Repulsor Dash recover from a launch; nothing else works meanwhile
+			local recover = hold and ((st.hero == "Spider" and slot == "1") or (st.hero == "Iron" and slot == "3" and st.busterEnd == nil))
+				and ((ch:GetAttribute("Cd" .. slot) :: number?) or 0) <= workspace:GetServerTimeNow()
+			if not recover then return end
+			CombatService.getUp(ch)
+		end
 		st.aim, st.held[slot] = aim, hold
 		local k = kits[st.hero]
 		if slot == "M" then -- M1: the kit's basic attack; held = auto-repeat from Tick
@@ -194,7 +211,7 @@ function HeroService.Tick(_, dt: number)
 		if charge < 100 then ch:SetAttribute("UltCharge", math.min(100, charge + 100 / H.UltChargeSeconds * dt)) end
 		local k = kits[st.hero]
 		local c = ctxOf(ch, root, st)
-		if st.held.M and k.m1 and workspace:GetAttribute("Phase") == "Combat" and not CombatService.isDowned(ch) and not ch:GetAttribute("ChainHp") then k.m1(c, st.aim) end
+		if st.held.M and k.m1 and workspace:GetAttribute("Phase") == "Combat" and not CombatService.isDowned(ch) and not ch:GetAttribute("ChainHp") and not CombatService.isRagdolled(ch) then k.m1(c, st.aim) end
 		k.tick(c, dt)
 	end
 end

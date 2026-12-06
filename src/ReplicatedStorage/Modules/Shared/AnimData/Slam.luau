@@ -1,0 +1,12 @@
+-- generated from art/doom_anims.blend (action "Slam") by art/tools/gen_animdata.js: edit the Blender action, not this file
+return {
+	fps = 30, n = 19, loop = false, 
+	j = {
+		["RootJoint"] = "gAgAgAgAgAgA_QgAgKgLgWgAgA_QgAgigmhKgAgA_PgAg-hGiHgAgA_LgAhVhgi7gAgA_HgAhehsjRgAgA_FgAfVf5gDgAgA_QgAa4cjZ_gAgA-rgAYPa2W3gAgA95gAYPa3W4gAgA95gAYTa7XAgAgA97gAYebIXUgAgA-BgAYybgX6gAgA-MgAZocKZCgAgA-egAbGdFargAgA-zgAczeGchgAgA_EgAeYfCeQgAgA_NgAfjfvfhgAgA_QgAgAgAgAgAgA_Q",
+		["Neck"] = "gAgAgAgAgAgA_QgAgAgAgdgAgA_QgAgAgAhigAgA_OgAgAgAi1gAgA_IgAgAgAj6gAgA_AgAgAgAkWgAgA-9gAgAgAiHgAgA_LgAgAgAd5gAgA_LgAgAgAbqgAgA-9gAgAgAbugAgA-9gAgAgAb6gAgA-_gAgAgAcQgAgA_CgAgAgAcvgAgA_FgAgAgAdYgAgA_JgAgAgAeFgAgA_MgAgAgAezgAgA_PgAgAgAfagAgA_QgAgAgAf2gAgA_QgAgAgAgAgAgA_Q",
+		["Right Shoulder"] = "gAfvgAgjf_hG_OgAfuf5kFfnhM-9gBf1fmuwefhX7fgDgRff6jdPhMwOgEgifu-jczgultgEglf6_AcvgPiLgDgdf_9XdbfeqYgBgRgNyffhep5KgCgSgVqrgkee9VgCgTgVqOgjef9fgCgSgTqJgfej9hgCgQgRqFgbet9jgBgNgOpqgWe-9tgBgIgKofgQfW-EgAgCgGmrgLfz-igAf7gDklgGgS-6gAf1gBilgCgs_JgAfwgAhHgAg__OgAfvgAgjf_hG_O",
+		["Left Shoulder"] = "gAfvgAgjgBe6_OgAfuf5kFgZe0-9f_f1fmuwhhep7ff9gRff6jixe0wOf8gifu-jjNfSltf8glf6_AjRfxiLf-gdf_9XilgiqYf_gRgNyfgfhX5Kf-gSgVqrfchi9Vf-gTgVqOfdhh9ff-gSgTqJfhhd9hf-gQgRqFflhT9jf_gNgOpqfqhC9tf_gIgKoffwgq-EgAgCgGmrf1gN-igAf7gDklf6fu-6gAf1gBilf-fU_JgAfwgAhHgAfB_OgAfvgAgjgBe6_O",
+		["Right Hip"] = "f_gNgAgAgAg0_Pf_gNf_fjgCg1_Pf_gOf-eegFg4_Nf_gQf8dMgKg__Hf_gTf5cIgNhO-_f-gZf4bqgPho-6f8grgCfHfzir_If2g9gdlre_kE-cfyhAgupCelkr9hfyhBgupAelkt9hfyhBgto5emku9jfyhCgsolepku9pfyhDgpn_evku90f0hBgim4e6kc-Jf4g5gZlRfLjv-kf7gsgPjcfdiz-7f-gegHhvfuh2_Jf_gSgCgff7hH_Of_gNgAgAgAg0_P",
+		["Left Hip"] = "gBgNgAgAgAfM_PgBgNgAfyf_fL_PgBgOf_fPf9fI_PgBgQf-emf7fA_NgBgUf9eDf5ex_LgCgaf8d1f5eY_IgEgrgGgvgTdV_IgKg8gfmNhDb--WgOhAgupChbbV9hgOhBgupAhbbT9hgOhBgto5habS9jgOhCgsolhXbS9pgOhDgpn_hRbS90gMhBgim4hGbk-JgJg5gZlRg1cR-kgFgsgPjcgjdN-7gCgegHhvgSeK_JgBgSgCgfgFe5_OgBgNgAgAgAfM_P",
+	},
+}

@@ -56,7 +56,15 @@ function DoomController.Start()
 		sentOverdrive = false
 	end)
 
-	-- Flight: double tap of the platform's jump.
+	-- Flight: double tap of the platform's jump. Lag hiding: take off / land at once (same fuel rule as DoomService.setMode); the
+	-- predicted mode wins until the server's Mode agrees, or for 1.2 s if it refused. The movement guard checks the flight speed.
+	local predictedMode: { value: string, at: number }? = nil
+	local function modeOf(ch: Model): string
+		local real = (ch:GetAttribute("Mode") :: string?) or "Walk"
+		local p = predictedMode
+		if p and (p.value == real or os.clock() - p.at > 1.2) then predictedMode, p = nil, nil end
+		return if p then p.value else real
+	end
 	local lastJump = -1
 	UserInputService.JumpRequest:Connect(function()
 		local ch = player.Character
@@ -64,7 +72,9 @@ function DoomController.Start()
 		local t = os.clock()
 		if t - lastJump < D.Flight.DoubleTapSeconds and t - lastJump > 0.05 then
 			lastJump = -1
-			NetWorkEvents.Doom.Move:FireServer(if ch:GetAttribute("Mode") == "Flight" then "Walk" else "Flight")
+			local want = if modeOf(ch) == "Flight" then "Walk" else "Flight"
+			if want == "Walk" or ((ch:GetAttribute("Fuel") :: number?) or 0) > 0.5 then predictedMode = { value = want, at = t } end
+			NetWorkEvents.Doom.Move:FireServer(want)
 		else
 			lastJump = t
 		end
@@ -91,7 +101,7 @@ function DoomController.Start()
 		local ch, root, hum = me()
 		if not (ch and root and hum) then return end
 		local isDoom = player:GetAttribute("Role") == "Doom"
-		local mode = if isDoom then (ch:GetAttribute("Mode") or "Walk") else "Walk"
+		local mode = if isDoom then modeOf(ch) else "Walk"
 		local alive = (ch:GetAttribute("Hp") or 1) > 0
 		local laserOn = isDoom and (ch:GetAttribute("LaserUntil") or 0) > workspace:GetServerTimeNow()
 
@@ -152,7 +162,9 @@ function DoomController.Start()
 				overlap.FilterDescendantsInstances = { folder }
 				local ahead = root.Position + root.AssemblyLinearVelocity * 0.15
 				local now: { [BasePart]: boolean } = {}
+				local feet = root.Position.Y - 3 * ch:GetScale() -- R6 feet; floors are destructible too, never soften what we stand on
 				for _, part in workspace:GetPartBoundsInRadius(ahead, D.Overdrive.DestroyRadius + 6, overlap) do
+					if part.Position.Y + part.Size.Y / 2 <= feet + 0.6 or part:GetAttribute("Walkable") then continue end -- floors, stairs, ramps
 					if part.CanCollide then part.CanCollide = false end
 					softened[part], now[part] = true, true
 				end

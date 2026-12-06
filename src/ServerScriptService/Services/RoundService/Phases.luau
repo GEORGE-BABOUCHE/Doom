@@ -1,6 +1,6 @@
 --!strict
 -- Pure phase machine + win conditions (no Roblox deps) so they can be tested with the luau CLI.
-export type RoundCfg = { MinPlayers: number, PrepSeconds: number, CombatSeconds: number, ConclusionSeconds: number, RewardsSeconds: number }
+export type RoundCfg = { MinPlayers: number, LobbySeconds: number, PrepSeconds: number, CombatSeconds: number, ConclusionSeconds: number, RewardsSeconds: number }
 -- doomEver/survivorsEver latch true once any existed this Combat, so a missing side never wins by default.
 export type WinCtx = { timeLeft: number, doomEver: boolean, doomAlive: boolean, survivorsEver: boolean, survivorsAlive: number }
 
@@ -21,7 +21,7 @@ end
 -- Next phase, or nil to stay. `winner` is only read in Combat.
 function Phases.next(phase: string, elapsed: number, cfg: RoundCfg, players: number, winner: string?): string?
 	if phase == "Lobby" then
-		if players >= cfg.MinPlayers then return "Prep" end
+		if players >= cfg.MinPlayers and elapsed >= cfg.LobbySeconds then return "Prep" end -- intermission: everyone waits in the lobby
 	elseif phase == "Prep" then
 		if players < cfg.MinPlayers then return "Lobby" end
 		if elapsed >= cfg.PrepSeconds then return "Combat" end

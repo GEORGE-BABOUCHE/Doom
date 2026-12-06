@@ -4,12 +4,24 @@
 -- toward the camera heading (a smoothed shift-lock) and angular velocity is zeroed, so hitting a wall can never spin the character. The server decides WHEN flying is allowed (fuel, mode); this only moves the owning character.
 local Flight = {}
 Flight.__index = Flight
+local LEAN = math.rad(18)
 
 export type Params = { speed: number, vertical: number, ceiling: number, accel: number, slow: number, up: boolean, down: boolean, face: boolean }
 export type Flyer = typeof(setmetatable({} :: { lv: LinearVelocity?, ao: AlignOrientation?, vel: Vector3 }, Flight))
 
 function Flight.new(): Flyer
 	return setmetatable({ lv = nil :: LinearVelocity?, ao = nil :: AlignOrientation?, vel = Vector3.zero }, Flight)
+end
+
+-- Target orientation for a flyer/hoverer: the camera's yaw, leaning into `vel` (nose down going forward, bank toward a strafe),
+-- LEAN rad at `speed`. nil when the camera looks straight up/down. Also used by the Doombot hover.
+function Flight.facing(vel: Vector3, speed: number): CFrame?
+	local cam = workspace.CurrentCamera
+	local look = if cam then cam.CFrame.LookVector else Vector3.zero
+	if Vector3.new(look.X, 0, look.Z).Magnitude <= 0.05 then return nil end
+	local yaw = CFrame.lookAt(Vector3.zero, Vector3.new(look.X, 0, look.Z))
+	local fwd, side = vel:Dot(yaw.LookVector) / speed, vel:Dot(yaw.RightVector) / speed
+	return yaw * CFrame.Angles(-math.clamp(fwd, -1, 1) * LEAN, 0, -math.clamp(side, -1, 1) * LEAN)
 end
 
 function Flight.stop(self: Flyer, hum: Humanoid?)
@@ -40,10 +52,9 @@ function Flight.step(self: Flyer, root: BasePart, hum: Humanoid, dt: number, p: 
 	local ao = self.ao
 	if ao then
 		ao.Enabled = p.face
-		local cam = workspace.CurrentCamera
-		local look = if cam then cam.CFrame.LookVector else root.CFrame.LookVector
-		if p.face and Vector3.new(look.X, 0, look.Z).Magnitude > 0.05 then
-			ao.CFrame = CFrame.lookAt(Vector3.zero, Vector3.new(look.X, 0, look.Z))
+		local target = if p.face then Flight.facing(self.vel, p.speed) else nil
+		if target then
+			ao.CFrame = target
 			root.AssemblyAngularVelocity = Vector3.zero -- a collision must not leave the character spinning
 		end
 	end

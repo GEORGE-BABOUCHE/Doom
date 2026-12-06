@@ -11,9 +11,13 @@ local HeroService = require(script.Parent.HeroService)
 
 local M = Config.Medical
 local MedicalService = {}
+local reviveHandlers: { (Model, Model) -> () } = {}
+-- (reviver, revived) when a revive channel completes (payouts, stats)
+function MedicalService.onRevive(fn: (Model, Model) -> ()) table.insert(reviveHandlers, fn) end
 -- kind: "Revive" | "Medkit" | "Bandage"; target = the downed teammate for Revive
 type Channel = { kind: string, target: Model?, t: number, secs: number, startedAt: number }
 local channels: { [Model]: Channel } = {}
+function MedicalService.isChanneling(m: Model): boolean return channels[m] ~= nil end -- a hit now breaks the channel (Doombot payout)
 local USES = { Medkit = "Medkits", Bandage = "Bandages" } -- attribute holding the uses left
 
 local function cancel(m: Model)
@@ -68,7 +72,7 @@ end
 
 local function finish(m: Model, c: Channel)
 	if c.kind == "Revive" then
-		CombatService.revive(c.target :: Model, M.ReviveHp)
+		if CombatService.revive(c.target :: Model, M.ReviveHp) then for _, fn in reviveHandlers do task.spawn(fn, m, c.target :: Model) end end
 	elseif c.kind == "Medkit" then
 		CombatService.medkit(m, M.Medkit.Heal)
 	else

@@ -13,8 +13,8 @@ local player = Players.LocalPlayer
 -- Layout in a 3-column grid from the bottom-right corner (row 0 = lowest). Order matters for the look only.
 local SOLDIER_ORDER = { "Fire", "Slide", "Throw", "Reload", "Sprint", "Revive", "Medkit", "Bandage" }
 local DOOM_ORDER = { "Punch", "Run", "Descend", "Laser", "Blast", "Chains", "Shield", "XRay", "Overload" }
-local HERO_ORDER = { "Attack", "Ab1", "Ab2", "Ab3", "Ab4", "Ult" }
-local BOT_ORDER = { "Shoot", "Dash", "XRay", "Heal" }
+local HERO_ORDER = { "Attack", "Ab1", "Ab2", "Ab3", "Ab4", "Ult", "Down" }
+local BOT_ORDER = { "Shoot", "Dash", "XRay", "Heal", "Down" }
 local SIZE, GAP = 62, 8
 
 local function build(parent: ScreenGui, prefix: string, order: { string }, defs: { [string]: { label: string } }, actions: Inputs.Actions, colOffset: number?): { GuiButton }
@@ -62,6 +62,7 @@ function TouchControls.Start()
 		local def = (Config.Heroes :: any)[player:GetAttribute("HeroPick")]
 		for _, b in hero do -- hide ability buttons the hero does not have (Iron Man has 3)
 			local n = tonumber(string.match(b.Name, "Ab(%d)$"))
+			if b.Name == "HeroDown" then b.Visible = role == "Soldier" and player:GetAttribute("HeroPick") == "Iron" continue end -- only Iron Man flies
 			b.Visible = role == "Soldier" and def ~= nil and (n == nil or def.Abilities[n] ~= nil or (def.BusterAbilities ~= nil and def.BusterAbilities[n] ~= nil))
 		end
 	end

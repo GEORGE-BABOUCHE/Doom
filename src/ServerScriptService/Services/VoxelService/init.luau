@@ -6,6 +6,8 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
+local Lighting = game:GetService("Lighting")
 local Config = require(ReplicatedStorage.Modules.Shared.Config)
 local EasyCast = require(ReplicatedStorage.Packages.EasyCast)
 local NetWorkEvents = require(ReplicatedStorage.NetWorking.NetWorkEvents)
@@ -19,8 +21,10 @@ local coreTotal, coreLeft, coreFired = 0, 0, false
 local coreHandlers: { () -> () } = {}
 
 local function volume(p: BasePart): number return p.Size.X * p.Size.Y * p.Size.Z end
+local shapedParams = OverlapParams.new()
+shapedParams.FilterType = Enum.RaycastFilterType.Include
 
--- Puts a (pristine) map part into the destructible folder, still whole. Only plain Parts are supported (no MeshParts/Unions).
+-- Puts a (pristine) map part into the destructible folder, still whole. Blocks are carved; other shapes break whole (no MeshParts/Unions).
 local function adopt(src: BasePart)
 	src.Anchored = true
 	if CollectionService:HasTag(src, "CastleCore") then
@@ -41,6 +45,10 @@ function VoxelService.damageSphere(pos: Vector3, radius: number, dmg: number, _s
 	local hitbox = Instance.new("Part") -- never parented: only used for its shape
 	hitbox.Shape, hitbox.Size, hitbox.Position = Enum.PartType.Ball, Vector3.one * r * 2, pos
 	local n = VoxManager:voxelize(hitbox, Config.Voxel.Size, nil, true)
+	-- the carver splits plain blocks only: wedges (stair tops, corbels, gables), cylinders (fountains) and trusses (ladders) break whole
+	for _, p in workspace:GetPartBoundsInRadius(pos, r, shapedParams) do
+		if not (p:IsA("Part") and p.Shape == Enum.PartType.Block) then p:Destroy(); n += 1 end
+	end
 	if n > 0 and coreTotal > 0 and not coreFired then
 		local left = 0
 		for _, p in folder:GetChildren() do
@@ -61,12 +69,38 @@ function VoxelService.reset()
 	coreTotal = coreLeft
 end
 
+-- Map-specific lighting: the map's `Lighting` folder holds Lighting property values as attributes (ClockTime, Ambient, FogEnd...)
+-- and the effects it uses (Atmosphere, Sky, ColorCorrection, Bloom...): each replaces Lighting's own child of the same class.
+local function applyLighting(cfg: Instance)
+	for name, value in cfg:GetAttributes() do
+		local ok, err = pcall(function() (Lighting :: any)[name] = value end)
+		if not ok then warn(`[Voxel] map lighting {name}: {err}`) end
+	end
+	for _, fx in cfg:GetChildren() do
+		for _, old in Lighting:GetChildren() do if old.ClassName == fx.ClassName then old:Destroy() end end
+		fx:Clone().Parent = Lighting
+	end
+end
+
 function VoxelService.Start()
 	folder = Instance.new("Folder")
 	folder.Name = "Voxels"
 	folder.Parent = workspace
 	VoxManager:setTarget(folder)
-	if Config.Voxel.TestCastle then require(script.TestCastle)() end
+	shapedParams.FilterDescendantsInstances = { folder }
+	-- The map is built in Studio and saved in the place (ServerStorage.Maps.<name>: server-only, and Argon never manages ServerStorage);
+	-- the selected one is cloned in BEFORE the Destructible parts are adopted below, and its lighting applied.
+	-- shortcut: one map per server (Config.Map), loaded at start; switch per round once there are two.
+	local maps = ServerStorage:FindFirstChild("Maps")
+	local src = maps and maps:FindFirstChild(Config.Map)
+	if src then
+		local map = src:Clone()
+		local light = map:FindFirstChild("Lighting")
+		if light then applyLighting(light); light:Destroy() end
+		map.Parent = workspace
+	else
+		warn(`[Voxel] map {Config.Map} not found in ServerStorage.Maps`)
+	end
 	-- Dev-only: lets you test destruction by pressing G. Never active in a live server.
 	if RunService:IsStudio() then
 		NetWorkEvents.Debug.Blast.OnServerEvent:Connect(function(player: Player, pos: Vector3)
@@ -78,11 +112,12 @@ function VoxelService.Start()
 		end)
 	end
 	for _, p in CollectionService:GetTagged("Destructible") do
-		if p:IsA("Part") then
+		if not p:IsDescendantOf(workspace) then continue end -- only the live map (templates and backups elsewhere carry the tags too)
+		if p:IsA("BasePart") and not p:IsA("MeshPart") and not p:IsA("UnionOperation") then
 			table.insert(sources, p:Clone())
 			adopt(p)
 		else
-			warn("[Voxel] only Part is destructible, skipped " .. p:GetFullName())
+			warn("[Voxel] not destructible (mesh/union), skipped " .. p:GetFullName())
 		end
 	end
 	coreTotal = coreLeft

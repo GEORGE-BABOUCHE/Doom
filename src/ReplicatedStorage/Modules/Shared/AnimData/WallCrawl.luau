@@ -1,0 +1,12 @@
+-- generated from art/doom_anims.blend (action "WallCrawl") by art/tools/gen_animdata.js: edit the Blender action, not this file
+return {
+	fps = 30, n = 24, loop = true, 
+	j = {
+		["RootJoint"] = "fef-gAgAgAh6_Mfgf-gAgAgAh1_Nfjf_gAgAgAho_Nfpf_gAgAgAhU_OfwgAgAgAgAg7_Pf4gAgAgAgAge_QgAgAgAgAgAgA_QgIgAgAgAgAfi_QgQgAgAgAgAfF_PgXf_gAgAgAes_Ogdf_gAgAgAeY_Nggf-gAgAgAeL_Ngif-gAgAgAeG_Mggf-gAgAgAeL_Ngdf_gAgAgAeY_NgXf_gAgAgAes_OgQgAgAgAgAfF_PgIgAgAgAgAfi_QgAgAgAgAgAgA_Qf4gAgAgAgAge_QfwgAgAgAgAg7_Pfpf_gAgAgAhU_Ofjf_gAgAgAho_Nfgf-gAgAgAh1_N",
+		["Neck"] = "gAgAf_uLgoey70gAgAf_uNgme17zgAgAf_uTgie-7xgAgAf_ubgbfL7tgAgAf_ujgTfb7qgAgAf_upgKft7ngAgAf_urgAgA7mgAgAf_upf2gT7ngAgAf_ujftgl7qgAgAf_ubflg17tgAgAf_uTfehC7xgAgAf_uNfahL7zgAgAf_uLfYhO70gAgAf_uNfahL7zgAgAf_uTfehC7xgAgAf_ubflg17tgAgAf_ujftgl7qgAgAf_upf2gT7ngAgAf_urgAgA7mgAgAf_upgKft7ngAgAf_ujgTfb7qgAgAf_ubgbfL7tgAgAf_uTgie-7xgAgAf_uNgme17z",
+		["Right Shoulder"] = "mcc6gAgAgA8jstmdc7gAgAgA8ksrmec8gAgAgA8nslmfc9gAgAgA8qsdmhc_gAgAgA8tsWmidAgAgAgA8wsQmjdAgAgAgA8xsNmidAgAgAgA8wsQmhc_gAgAgA8tsWmfc9gAgAgA8qsdmec8gAgAgA8nslmdc7gAgAgA8ksrmcc6gAgAgA8jstmdc7gAgAgA8ksrmec8gAgAgA8nslmfc9gAgAgA8qsdmhc_gAgAgA8tsWmidAgAgAgA8wsQmjdAgAgAgA8xsNmidAgAgAgA8wsQmhc_gAgAgA8tsWmfc9gAgAgA8qsdmec8gAgAgA8nslmdc7gAgAgA8ksr",
+		["Left Shoulder"] = "Zkc6gAgAgADdstZjc7gAgAgADcsrZic8gAgAgADZslZhc9gAgAgADWsdZfc_gAgAgADTsWZedAgAgAgADQsQZddAgAgAgADPsNZedAgAgAgADQsQZfc_gAgAgADTsWZhc9gAgAgADWsdZic8gAgAgADZslZjc7gAgAgADcsrZkc6gAgAgADdstZjc7gAgAgADcsrZic8gAgAgADZslZhc9gAgAgADWsdZfc_gAgAgADTsWZedAgAgAgADQsQZddAgAgAgADPsNZedAgAgAgADQsQZfc_gAgAgADTsWZhc9gAgAgADWsdZic8gAgAgADZslZjc7gAgAgADcsr",
+		["Right Hip"] = "flhvgAgAgAnC-dflhvgAgAgAnC-dflhvgAgAgAnC-dflhvgAgAgAnC-dflhvgAgAgAnC-dflhvgAgAgAnC-dflhvgAgAgAnC-dflhvgAgAgAnC-dflhvgAgAgAnC-dflhvgAgAgAnC-dflhvgAgAgAnC-dflhvgAgAgAnC-dflhvgAgAgAnC-dflhvgAgAgAnC-dflhvgAgAgAnC-dflhvgAgAgAnC-dflhvgAgAgAnC-dflhvgAgAgAnC-dflhvgAgAgAnC-dflhvgAgAgAnC-dflhvgAgAgAnC-dflhvgAgAgAnC-dflhvgAgAgAnC-dflhvgAgAgAnC-d",
+		["Left Hip"] = "gbhvgAgAgAY--dgbhvgAgAgAY--dgbhvgAgAgAY--dgbhvgAgAgAY--dgbhvgAgAgAY--dgbhvgAgAgAY--dgbhvgAgAgAY--dgbhvgAgAgAY--dgbhvgAgAgAY--dgbhvgAgAgAY--dgbhvgAgAgAY--dgbhvgAgAgAY--dgbhvgAgAgAY--dgbhvgAgAgAY--dgbhvgAgAgAY--dgbhvgAgAgAY--dgbhvgAgAgAY--dgbhvgAgAgAY--dgbhvgAgAgAY--dgbhvgAgAgAY--dgbhvgAgAgAY--dgbhvgAgAgAY--dgbhvgAgAgAY--dgbhvgAgAgAY--d",
+	},
+}

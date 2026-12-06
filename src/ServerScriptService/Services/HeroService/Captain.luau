@@ -97,6 +97,7 @@ local function throw(ctx, aim: Vector3)
 	local disc = Instance.new("Part")
 	disc.Shape, disc.Size, disc.Anchored, disc.CanCollide, disc.CanQuery, disc.CanTouch = Enum.PartType.Cylinder, Vector3.new(0.3, 2.4, 2.4), true, false, false, false
 	disc.Material, disc.Color, disc.CFrame = Enum.Material.Neon, Color3.fromRGB(120, 170, 255), CFrame.new(origin) * CFrame.Angles(0, 0, math.rad(90))
+	disc:SetAttribute("Fx", "CapShield") -- clients draw the modelled shield + a trail on it (Vfx)
 	disc.Parent = workspace
 	local gen, t = st.gen, 0
 	for i = 2, #points do

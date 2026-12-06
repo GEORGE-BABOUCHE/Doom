@@ -32,8 +32,8 @@ local function carve(target: Part, hitbox: Part, minSize: number, finalSize: num
 	local radius = hitbox.Size.X / 2
 	local removed = {}
 	local blocks = Mesh.greedyMergeBlocks(subdivide(Vector3.zero, target.Size * 0.5, cf:PointToObjectSpace(hitbox.Position), radius, minSize, removed))
-	local info = { Color = target.Color, Material = target.Material, Transparency = target.Transparency, Reflectance = target.Reflectance }
-	local core, hpOverride = target:GetAttribute("Core"), target:GetAttribute("HpOverride")
+	local info = { Color = target.Color, Material = target.Material, Transparency = target.Transparency, Reflectance = target.Reflectance, CanCollide = target.CanCollide }
+	local core, hpOverride, walkable = target:GetAttribute("Core"), target:GetAttribute("HpOverride"), target:GetAttribute("Walkable")
 	target:Destroy()
 	if debris then local ts = target.Size
 		local thin = if ts.X <= ts.Y and ts.X <= ts.Z then cf.RightVector elseif ts.Y <= ts.Z then cf.UpVector else cf.LookVector
@@ -49,11 +49,13 @@ local function carve(target: Part, hitbox: Part, minSize: number, finalSize: num
 		part.Size, part.CFrame, part.Anchored = v.size, cf * CFrame.new(v.center), true
 		part.TopSurface, part.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
 		part.Transparency, part.Reflectance, part.Material, part.Color = info.Transparency, info.Reflectance, info.Material, info.Color
+		part.CanCollide = info.CanCollide -- PROJECT: decor (windows, banners, paving pattern) stays non-colliding
 		if randomColor then part.BrickColor = BrickColor.Random() end
 		part.Name = "MeshedVoxel"
 		part:SetAttribute("Destroyable", true)
 		part:SetAttribute("Core", core) -- PROJECT: pieces keep the castle-core marker
 		part:SetAttribute("HpOverride", hpOverride)
+		part:SetAttribute("Walkable", walkable) -- PROJECT: stair/ramp pieces stay walkable (Doom's client never softens them)
 		part.Parent = folder -- PROJECT: our folder, not workspace.CurrentVoxels
 	end
 end
@@ -66,7 +68,7 @@ function VoxDestruct.subtractHitbox(hitbox: Part, minSize: number, finalSize: nu
 	params.FilterDescendantsInstances = { VoxDestruct.TargetFolder :: Folder }
 	local n = 0
 	for _, object in workspace:GetPartBoundsInRadius(hitbox.Position, hitbox.Size.X / 2, params) do
-		if object:IsA("Part") then
+		if object:IsA("Part") and object.Shape == Enum.PartType.Block then -- PROJECT: other shapes break whole (VoxelService)
 			carve(object, hitbox, minSize, finalSize, randomColor, debris)
 			n += 1
 		end

@@ -38,6 +38,11 @@ function HeroRules.tryStagger(state: { ccUntil: number, immuneUntil: number }, n
 	return true
 end
 
+-- GDD 12 launch: speed per axis (flat and up) that throws a body `studs` away on a 45 deg arc (range = 2v^2/g).
+function HeroRules.launchSpeed(studs: number, gravity: number): number
+	return math.sqrt(math.max(studs, 0) * gravity / 2)
+end
+
 -- GDD 14 Doom scaling by active hero count: HP/shield/fuel regen multipliers, Overload gain bonus, extra stun-immunity seconds.
 function HeroRules.doomScale(heroes: number): { hp: number, shield: number, fuelRegen: number, overloadGain: number, stunImmunity: number }
 	if heroes >= 5 then return { hp = 1.45, shield = 1.30, fuelRegen = 1.20, overloadGain = 1.15, stunImmunity = 4 }

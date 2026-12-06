@@ -3,14 +3,18 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Config = require(ReplicatedStorage.Modules.Shared.Config)
+local MapPoint = require(ReplicatedStorage.Modules.Shared.MapPoint)
 local NetWorkEvents = require(ReplicatedStorage.NetWorking.NetWorkEvents)
+local AntiCheatService = require(script.Parent.AntiCheatService)
 local BotService = require(script.Parent.BotService)
 local CombatService = require(script.Parent.CombatService)
 local DoomService = require(script.Parent.DoomService)
+local DoombotService = require(script.Parent.DoombotService)
 local RoundService = require(script.Parent.RoundService)
 local SoldierService = require(script.Parent.SoldierService)
 local VoxelService = require(script.Parent.VoxelService)
 local HeroService = require(script.Parent.HeroService)
+local EconomyService = require(script.Parent.EconomyService)
 
 local AdminService = {}
 local fastOriginal: { [string]: number }? = nil
@@ -24,11 +28,11 @@ local commands: { [string]: (Player, string) -> () } = {
 	fast = function() -- toggle short rounds
 		local r = Config.Round :: any
 		if fastOriginal then
-			r.PrepSeconds, r.CombatSeconds, r.ConclusionSeconds, r.RewardsSeconds = fastOriginal.p, fastOriginal.c, fastOriginal.x, fastOriginal.r
+			r.LobbySeconds, r.PrepSeconds, r.CombatSeconds, r.ConclusionSeconds, r.RewardsSeconds = fastOriginal.l, fastOriginal.p, fastOriginal.c, fastOriginal.x, fastOriginal.r
 			fastOriginal = nil
 		else
-			fastOriginal = { p = r.PrepSeconds, c = r.CombatSeconds, x = r.ConclusionSeconds, r = r.RewardsSeconds }
-			r.PrepSeconds, r.CombatSeconds, r.ConclusionSeconds, r.RewardsSeconds = 3, 120, 3, 2
+			fastOriginal = { l = r.LobbySeconds, p = r.PrepSeconds, c = r.CombatSeconds, x = r.ConclusionSeconds, r = r.RewardsSeconds }
+			r.LobbySeconds, r.PrepSeconds, r.CombatSeconds, r.ConclusionSeconds, r.RewardsSeconds = 4, 3, 120, 3, 2
 		end
 	end,
 	noend = function() workspace:SetAttribute("DebugNoEnd", if workspace:GetAttribute("DebugNoEnd") then nil else true) end, -- toggle: round cannot end
@@ -49,13 +53,16 @@ local commands: { [string]: (Player, string) -> () } = {
 		BotService.spawnDummyDoom(if x then Vector3.new(tonumber(x) :: number, tonumber(y) :: number, tonumber(z) :: number) else nil)
 	end,
 	clearbots = function() BotService.clear() end,
+	doombots = function(_, a) DoombotService.summon(tonumber(a) or 3) end, -- AI Doombots at the DoomHatches (capped at Doombot.Cap)
+	cash = function(p, a) EconomyService.pay(p, tonumber(a) or 5000) end, -- test the hero shop
+	tutorial = function() require(script.Parent.TutorialService).run() end, -- GDD 18 first match on this server (Studio cannot teleport)
 	voxels = function() VoxelService.reset() end,
 	hitboxes = function() workspace:SetAttribute("DebugHits", if workspace:GetAttribute("DebugHits") then nil else true) end, -- toggle: draw every ray / hitbox (EasyCast)
 	cooldowns = function() DoomService.resetCooldowns() end, -- also fills fuel and Overload
 	tp = function(p, a)
 		local c = char(p)
-		local pos = ({ survivor = Config.Round.SurvivorSpawn, doom = Config.Round.DoomSpawn, center = Vector3.new(0, 5, -80) })[a]
-		if c and pos then c:PivotTo(CFrame.new(pos)) end
+		local pos = ({ survivor = MapPoint("SurvivorSpawn", Config.Round.SurvivorSpawn), doom = MapPoint("DoomSpawn", Config.Round.DoomSpawn), center = Vector3.new(0, 5, 60), lobby = MapPoint("LobbySpawn", Config.Lobby.Spawn) })[a]
+		if c and pos then AntiCheatService.teleported(c); c:PivotTo(CFrame.new(pos)) end
 	end,
 }
 

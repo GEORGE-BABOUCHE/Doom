@@ -5,7 +5,9 @@ local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Modules.Shared.Config)
+local MapPoint = require(ReplicatedStorage.Modules.Shared.MapPoint)
 local CombatService = require(script.Parent.CombatService)
+local Costumes = require(game:GetService("ServerScriptService").Modules.Costumes)
 local SoldierService = require(script.Parent.SoldierService)
 
 local B = Config.Bots
@@ -17,7 +19,6 @@ local template: Model?
 local soldiers: Folder
 local dummies: { Model } = {}
 
-local function paint(m: Model, c: Color3) for _, d in m:GetDescendants() do if d:IsA("BasePart") then d.Color = c end end end
 
 local function make(name: string): Model?
 	if not template then return nil end
@@ -29,11 +30,30 @@ end
 -- Spawn on a ring around Doom when one exists (so the fight starts in sight), else at the survivor spawn.
 local function spawnAround(i: number, n: number): Vector3
 	local doom = CombatService.inRadius("Doom", Vector3.zero, 1e6)[1]
-	if not doom then return Config.Round.SurvivorSpawn + Vector3.new((i - 1) * 4 - n * 2, 0, 0) end
+	if not doom then return MapPoint("SurvivorSpawn", Config.Round.SurvivorSpawn) + Vector3.new((i - 1) * 4 - n * 2, 0, 0) end
 	local c = doom:GetPivot().Position
-	local a = (i / n) * math.pi * 2
-	local p = c + Vector3.new(math.cos(a), 0, math.sin(a)) * B.KeepDistance
-	return Vector3.new(math.clamp(p.X, -52, 52), 5, math.clamp(p.Z, -132, -28))
+	-- the real map: try rings from KeepDistance inward; the floor is found by a ray down from Doom's height (characters excluded)
+	-- and the spot must have room for a body (not inside a wall or pillar)
+	local rp = RaycastParams.new()
+	rp.FilterType, rp.FilterDescendantsInstances = Enum.RaycastFilterType.Exclude, { soldiers, doom }
+	local op = OverlapParams.new()
+	op.FilterType, op.FilterDescendantsInstances = Enum.RaycastFilterType.Exclude, { soldiers, doom }
+	for _, r in { B.KeepDistance, B.KeepDistance * 0.6, B.KeepDistance * 0.3, 6 } do
+		for k = 0, 5 do
+			local a = (i / n + k / 6) * math.pi * 2
+			local from = c + Vector3.new(math.cos(a) * r, 8, math.sin(a) * r)
+			local hit = workspace:Raycast(from, Vector3.new(0, -60, 0), rp)
+			if hit and hit.Normal.Y > 0.7 then
+				local pos = hit.Position + Vector3.new(0, 3, 0)
+				local blocked = false
+				for _, h in workspace:GetPartBoundsInBox(CFrame.new(pos + Vector3.new(0, 0.5, 0)), Vector3.new(2, 5, 2), op) do
+					if h.CanCollide then blocked = true; break end
+				end
+				if not blocked then return pos end
+			end
+		end
+	end
+	return MapPoint("SurvivorSpawn", Config.Round.SurvivorSpawn) + Vector3.new((i - 1) * 4 - n * 2, 0, 0)
 end
 
 function BotService.spawnSoldiers(n: number)
@@ -42,7 +62,7 @@ function BotService.spawnSoldiers(n: number)
 		if not m then return end
 		local hum, root = m:FindFirstChildOfClass("Humanoid") :: Humanoid, m:FindFirstChild("HumanoidRootPart") :: BasePart
 		hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
-		paint(m, Color3.fromRGB(50, 90, 200))
+		Costumes.apply(m, "Soldier")
 		m:PivotTo(CFrame.new(spawnAround(i, n)))
 		m.Parent = soldiers
 		root:SetNetworkOwner(nil)
@@ -58,9 +78,9 @@ function BotService.spawnDummyDoom(at: Vector3?)
 	if not m then return end
 	local hum = m:FindFirstChildOfClass("Humanoid") :: Humanoid
 	hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
-	paint(m, Color3.fromRGB(90, 30, 140))
 	m:ScaleTo(B.DummyDoomScale)
-	m:PivotTo(CFrame.new(at or (Config.Round.DoomSpawn + Vector3.new(0, 4, 0))))
+	Costumes.apply(m, "Doom")
+	m:PivotTo(CFrame.new(at or (MapPoint("DoomSpawn", Config.Round.DoomSpawn) + Vector3.new(0, 1, 0))))
 	m.Parent = soldiers
 	;(m:FindFirstChild("HumanoidRootPart") :: BasePart).Anchored = true
 	CombatService.register(m, Config.Doom.Hp, "Doom", 0)

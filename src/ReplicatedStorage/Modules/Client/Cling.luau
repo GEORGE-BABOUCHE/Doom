@@ -1,23 +1,25 @@
 --!strict
--- Spider-Man wall crawl: a small gravity controller. Press jump near a wall (walking into it, or just facing it) -> he hops on and crawls on
--- ALL FOURS. While crawling "down" is the surface normal: the body lies along the surface (back away from it, head toward the walk
--- direction, hands and feet planted), the move keys walk along the surface (camera-relative), and the surface switches by itself at corners:
+-- Spider-Man wall crawl: a small gravity controller. Press jump near a wall (walking into it, or just facing it) -> he hops on and lies
+-- PRONE on it. While crawling "down" is the surface normal: the body lies flat along the surface (chest on it, back away from it, head
+-- toward the walk direction), the move keys walk along the surface (camera-relative), and the surface switches by itself at corners:
 -- inner corner (wall -> ceiling), outer corner (ceiling -> wall, over the top of a wall) and floor (he stands up and walks again). Jump again
 -- to leap off. The OWNING client drives it with a LinearVelocity + AlignOrientation (same recipe as Mover/Flight) so the Humanoid's gravity
--- and mass cannot fight it; the all-fours pose is made by bending the R6 joints (Motor6D C0, swung about the torso's X axis) with a diagonal gait.
+-- and mass cannot fight it. The pose (WallIdle / WallCrawl clips + hands and feet planted on the wall, stepping in diagonal pairs) is
+-- CharacterAnim's, so every client sees it from the replicated body orientation; the local Crawling attribute only marks it here.
 -- shortcut: client-enforced like hero flight (no stamina / time limit); a server check only matters if cheating does. R6 rig only (the game's rig).
 local Status = require(script.Parent.Status)
 
-local SPEED, LOCK, ENTRY, STAND, LEAVE = 11, 0.3, 5, 2.1, 0.2 -- STAND = root (torso centre) height above the surface while crawling: the 2-stud arms/legs reach it
-local JOINTS = { "Neck", "Right Shoulder", "Left Shoulder", "Right Hip", "Left Hip" } -- R6 Motor6Ds, all in the Torso
+-- STAND = reach of the surface probes from the root; HOLD = how far the root (torso centre) stays off the surface: prone, the chest 0.2
+-- studs from it (the torso is 1 stud deep)
+local SPEED, LOCK, ENTRY, STAND, HOLD, LEAVE = 11, 0.3, 5, 2.1, 0.72, 0.2
 
 local Cling = {}
 Cling.__index = Cling
 
 function Cling.new()
 	return setmetatable({
-		on = false, leaving = nil :: number?, push = Vector3.zero, n = Vector3.yAxis, heading = Vector3.zAxis, lock = 0, lost = 0, w = 0, phase = 0,
-		lv = nil :: LinearVelocity?, ao = nil :: AlignOrientation?, base = {} :: { [string]: CFrame }, joints = {} :: { [string]: Motor6D }, vel = Vector3.zero,
+		on = false, leaving = nil :: number?, push = Vector3.zero, n = Vector3.yAxis, heading = Vector3.zAxis, lock = 0, lost = 0,
+		lv = nil :: LinearVelocity?, ao = nil :: AlignOrientation?, vel = Vector3.zero,
 	}, Cling)
 end
 
@@ -44,22 +46,6 @@ local function camFlat(): Vector3
 	return if f.Magnitude > 0.05 then f.Unit else Vector3.zAxis
 end
 
--- Bends the joints into the all-fours pose, weight w 0..1 (arms and legs point at the surface, head looks along the walk), gait = diagonal swing.
-function Cling.pose(self: any, w: number, gait: number)
-	local a = math.rad(90)
-	local j, b = self.joints, self.base
-	local function set(name: string, ang: number)
-		local m = j[name]
-		if not m then return end
-		-- swing the joint about the torso's X axis through its pivot (R6 joint frames are turned 90 degrees, so rotate in torso space)
-		local c0 = b[name]
-		m.C0 = CFrame.new(c0.Position) * CFrame.Angles(ang * w, 0, 0) * c0.Rotation
-	end
-	set("Neck", math.rad(70))
-	set("Right Shoulder", a + gait); set("Left Shoulder", a - gait)
-	set("Right Hip", a - gait); set("Left Hip", a + gait)
-end
-
 function Cling.start(self: any, ch: Model, root: BasePart, hum: Humanoid, n: Vector3)
 	if self.on then return end
 	local att = Instance.new("Attachment")
@@ -77,17 +63,12 @@ function Cling.start(self: any, ch: Model, root: BasePart, hum: Humanoid, n: Vec
 	if animate and animate:IsA("LocalScript") then animate.Enabled = false end
 	local animator = hum:FindFirstChildOfClass("Animator")
 	if animator then for _, t in animator:GetPlayingAnimationTracks() do t:Stop(0.1) end end
-	self.joints, self.base = {}, {}
-	for _, name in JOINTS do
-		local m = ch:FindFirstChild(name, true)
-		if m and m:IsA("Motor6D") then self.joints[name], self.base[name] = m, m.C0 end
-	end
-	self.on, self.leaving, self.lv, self.ao, self.n, self.lock, self.lost, self.w, self.phase = true, nil, lv, ao, n, 0, 0, 0, 0
+	self.on, self.leaving, self.lv, self.ao, self.n, self.lock, self.lost = true, nil, lv, ao, n, 0, 0
 	self.heading = proj(Vector3.yAxis, n).Unit -- the first move is up the wall
 	ch:SetAttribute("Crawling", true) -- ShiftLock stays off the body while this is set
 end
 
--- Ends it for real: removes the movers, restores the joints and the default animations. keep = a Mover owns the character now.
+-- Ends it for real: removes the movers, gives the default animations back. keep = a Mover owns the character now.
 function Cling.finish(self: any, ch: Model, root: BasePart, hum: Humanoid, keep: boolean?)
 	if not self.on then return end
 	self.on, self.leaving = false, nil
@@ -95,7 +76,6 @@ function Cling.finish(self: any, ch: Model, root: BasePart, hum: Humanoid, keep:
 	;(self.lv :: LinearVelocity):Destroy(); (self.ao :: AlignOrientation):Destroy()
 	if att then att:Destroy() end
 	self.lv, self.ao = nil, nil
-	for name, m in self.joints do m.C0 = self.base[name] end
 	local animate = ch:FindFirstChild("Animate")
 	if animate and animate:IsA("LocalScript") then animate.Enabled = true end
 	ch:SetAttribute("Crawling", nil)
@@ -130,10 +110,8 @@ function Cling.step(self: any, ch: Model, root: BasePart, hum: Humanoid, dt: num
 	if hum.Health <= 0 then self:stop(ch, root, hum) return end
 	local lv, ao = self.lv :: LinearVelocity, self.ao :: AlignOrientation
 
-	if self.leaving then -- blending out: turn upright, fade the pose, carry the push
+	if self.leaving then -- blending out: turn upright (CharacterAnim fades the pose as the body rights itself), carry the push
 		self.leaving -= dt
-		self.w = math.max(self.leaving / LEAVE, 0)
-		self:pose(self.w, 0)
 		local hd: Vector3 = self.heading
 		local flat = Vector3.new(hd.X, 0, hd.Z)
 		ao.CFrame = CFrame.lookAt(Vector3.zero, if flat.Magnitude > 0.3 then flat.Unit else camFlat())
@@ -144,7 +122,6 @@ function Cling.step(self: any, ch: Model, root: BasePart, hum: Humanoid, dt: num
 	end
 
 	local n: Vector3 = self.n
-	self.w = math.min(self.w + dt / 0.2, 1) -- the pose blends in as he hops on
 
 	-- input -> a direction on the surface plane: W goes where the CAMERA looks, flattened onto the surface (A/D = camera right, S = back).
 	-- Where the camera looks straight at the surface (nothing to flatten) its up vector takes over, so W climbs. Right after a corner the old
@@ -172,7 +149,7 @@ function Cling.step(self: any, ch: Model, root: BasePart, hum: Humanoid, dt: num
 	local pos = root.Position
 	local dir = if move.Magnitude > 0.05 then move.Unit else nil
 	local newN: Vector3? = nil
-	local dist = STAND
+	local dist = HOLD
 	local found = false
 	if dir then
 		local h = cast(ch, pos, dir * (STAND + 1.2)) -- the head reaches the next surface before the hips do
@@ -184,7 +161,7 @@ function Cling.step(self: any, ch: Model, root: BasePart, hum: Humanoid, dt: num
 			found = true
 			if h.Normal:Dot(n) > 0.6 then n, dist = h.Normal, h.Distance else newN = h.Normal end
 		elseif dir then -- under us is empty: look for the face we just walked off (outer corner)
-			local c = cast(ch, pos + dir * (STAND * 0.6) - n * (STAND * 1.3), -dir * (STAND * 1.2))
+			local c = cast(ch, pos + dir * (STAND * 0.6) - n * (HOLD + 0.63), -dir * (STAND * 1.2))
 			if c and c.Normal:Dot(n) < 0.6 then newN, found = c.Normal, true end
 		end
 	end
@@ -199,18 +176,15 @@ function Cling.step(self: any, ch: Model, root: BasePart, hum: Humanoid, dt: num
 	self.lost = if found then 0 else self.lost + dt
 	if self.lost > 0.3 then self:stop(ch, root, hum) return end -- nothing to hold on to
 
-	local v = move * SPEED * Status.speedMult(ch) - n * math.clamp((dist - STAND) * 12, -25, 25) -- walk + hold the standing distance
+	local v = move * SPEED * Status.speedMult(ch) - n * math.clamp((dist - HOLD) * 12, -25, 25) -- walk + hold the prone distance
 	self.vel = v
 	lv.VectorVelocity = v
 	local hd = proj(self.heading, n)
 	hd = if hd.Magnitude > 0.05 then hd.Unit else proj(root.CFrame.UpVector, n).Unit
 	self.heading = hd
-	-- lying along the surface: head (up) toward the walk direction, back (+Z) away from the surface, so hands and feet point at it
+	-- lying flat on the surface: head (up) toward the walk direction, back (+Z) away from the surface, chest on it
 	ao.CFrame = CFrame.fromMatrix(Vector3.zero, hd:Cross(n), hd, n)
 	root.AssemblyAngularVelocity = Vector3.zero
-	local mag = math.min(move.Magnitude, 1)
-	self.phase += dt * 7 * mag
-	self:pose(self.w, math.sin(self.phase) * math.rad(28) * mag)
 end
 
 return Cling

@@ -1,0 +1,12 @@
+-- generated from art/doom_anims.blend (action "Clap") by art/tools/gen_animdata.js: edit the Blender action, not this file
+return {
+	fps = 30, n = 15, loop = false, 
+	j = {
+		["RootJoint"] = "gAgAgAgAgAgA_QgAgAgMgQgAgA_QgAgAgog0gAgA_PgAf_hDhYgAgA_OgAf_hPhpgAgA_NgAfBfdfdgAgA_QgAd_dsdSgAgA_IgAd_dsdSgAgA_IgAeEdwdXgAgA_JgAePd7djgAgA_KgAeleSd-gAgA_MgAfCe0engAgA_OgAfgfYfRgAgA_PgAf3f1fygAgA_QgAgAgAgAgAgA_Q",
+		["Neck"] = "gAgAgAgAgAgA_QgAgAgAgQgAgA_QgAgAgAg0gAgA_PgAgAgAhYgAgA_OgAgAgAhpgAgA_NgAgAgAgRgAgA_QgAgAgAe6gAgA_PgAgAgAe6gAgA_PgAgAgAe6gAgA_PgAgAgAe6gAgA_PgAgAgAfBgAgA_PgAgAgAfTgAgA_PgAgAgAfngAgA_QgAgAgAf5gAgA_QgAgAgAgAgAgA_Q",
+		["Right Shoulder"] = "gAfvgAgjf_hG_OgIe-fsgse1kK-8hEdbe9hmcHrS82ivcoeMj4Znxu4pjZc7dhn8Y2zq11gtefeRxjdWpa38gHf7g71miRdq2XgHf7g61iiPdr2bgGf8g41diHdx2ggFf8gy1Ph3eB2xgDf-gozThfeh4fgBf_gZuihBfU7pgAf6gLoIgggM-LgAfygCitgIg2_IgAfvgAgjf_hG_O",
+		["Left Shoulder"] = "gAfvgAgjgBe6_Of4e-fsgshLb2-8e8dbe9hmj5Uu82dRcoeMj4mZOS4pcnc7dhn8nKMW11fTefeRxjiqWm38f5f7g71mdviW2Xf5f7g61idxiV2bf6f8g41dd5iP2gf7f8gy1PeJh_2xf9f-gozTehhf4ff_f_gZuie_gs7pgAf6gLoIfgf0-LgAfygCitf4fK_IgAfvgAgjgBe6_O",
+		["Right Hip"] = "f_gNgAgAgAg0_Pf_gPgAfwgBg9_Pf_gVf-fMgEhS_Of-gcf9eogGhu_Lf9gjf8eYgHiL_If8gpgCgjf8ik_Jf8grgIiufxiu_Bf8grgIitfxiu_Bf8grgIipfxiu_Bf8grgHicfyiu_Cf8gogGiBf1ih_Ff9ghgEhZf4iD_Kf_gYgCgvf8hf_Nf_gQgAgNf_hB_Pf_gNgAgAgAg0_P",
+		["Left Hip"] = "gBgNgAgAgAfM_PgBgPgAfwf_fD_PgBgVf-fMf8eu_OgCgcf9eof6eS_LgDgjf8eYf5d1_IgEgpgCgjgEdc_JgFgrgIiugPdS_BgFgrgIitgPdS_BgFgrgIipgPdS_BgFgrgHicgOdS_CgEgogGiBgLdf_FgDghgEhZgId9_KgCgYgCgvgEeh_NgBgQgAgNgBe__PgBgNgAgAgAfM_P",
+	},
+}
